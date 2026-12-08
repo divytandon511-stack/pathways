@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model Workspace {
+  account Account?
+  id String @id
+  assessments Assessment[]
+  slots Slot[]
+  saves Saved[]
+}
+model Career {
+  id String @id
+  title String
+  sector String
+  summary String
+  source String
+  subjectRule String
+  steps String[]
+  dimension String
+  saves Saved[]
+}
+model Assessment {
+  id String @id @default(uuid())
+  workspaceId String
+  workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+  createdAt DateTime @default(now())
+  answers Json
+  results Json
+  version String @default("exploration-v1")
+  @@index([workspaceId,createdAt])
+}
+model Saved {
+  workspaceId String
+  careerId String
+  workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+  career Career @relation(fields:[careerId],references:[id])
+  @@id([workspaceId,careerId])
+}
+model Slot {
+  id String @id @default(uuid())
+  workspaceId String
+  workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+  advisor String
+  starts DateTime
+  booked Boolean @default(false)
+  logs Note[]
+  @@unique([workspaceId,advisor,starts])
+}
+model Note {
+  id String @id @default(uuid())
+  slotId String
+  slot Slot @relation(fields:[slotId],references:[id],onDelete:Cascade)
+  text String
+  createdAt DateTime @default(now())
+}
+
+enum Role {
+  STUDENT
+  COUNSELOR
+  SCHOOL_ADMIN
+}
+
+model School {
+  id String @id @default(uuid())
+  name String
+  users Account[]
+  invites Invitation[]
+}
+
+model Account {
+  id String @id @default(uuid())
+  email String @unique
+  name String
+  passwordHash String
+  role Role
+  schoolId String
+  school School @relation(fields:[schoolId],references:[id])
+  workspaceId String @unique
+  workspace Workspace @relation(fields:[workspaceId],references:[id])
+  sessions LoginSession[]
+  availability Appointment[]
+  reservations Reservation[]
+  @@index([schoolId,role])
+}
+
+model LoginSession {
+  digest String @id
+  accountId String
+  account Account @relation(fields:[accountId],references:[id],onDelete:Cascade)
+  expires DateTime
+}
+
+model Invitation {
+  digest String @id
+  schoolId String
+  school School @relation(fields:[schoolId],references:[id])
+  email String
+  role Role
+  expires DateTime
+}
+
+model Appointment {
+  id String @id @default(uuid())
+  counselorId String
+  counselor Account @relation(fields:[counselorId],references:[id])
+  starts DateTime
+  reservations Reservation[]
+  @@unique([counselorId, starts])
+}
+
+model Reservation {
+  id String @id @default(uuid())
+  appointmentId String
+  appointment Appointment @relation(fields:[appointmentId],references:[id])
+  studentId String
+  student Account @relation(fields:[studentId],references:[id])
+  active Boolean @default(true)
+  notes MeetingNote[]
+  @@index([studentId,active])
+}
+
+model MeetingNote {
+  id String @id @default(uuid())
+  reservationId String
+  reservation Reservation @relation(fields:[reservationId],references:[id])
+  text String
+  createdAt DateTime @default(now())
+}
