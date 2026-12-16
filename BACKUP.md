@@ -41,3 +41,5 @@ A failed backup, an unconfirmed Drive copy or an overdue scheduled run triggers 
 To rehearse, manually run Pathways backup reports on main with scenario missing or failed. Each rehearsal creates one real read-only encrypted snapshot and sends a test-labelled recovery report. It leaves the schedule and existing snapshots intact.
 
 For a notification-only test, choose retry_failed. The workflow skips verification and backup jobs, simulates a failed retry, and sends one labeled failure report through the usual mail step.
+
+The controls migration adds four tables. Snapshots include access policies, affiliation decisions and activity events. RequestWindow contains expiring throttle counters. Its schema is restored with empty counters. Restore verification accepts both the original 15-table layout and the expanded 19-table layout. Preserve the dedicated Render authenticator encryption key separately from database archives. Test restores use a disposable local PostgreSQL cluster and never replay into Neon.
