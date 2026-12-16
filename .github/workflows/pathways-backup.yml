@@ -23,6 +23,10 @@ jobs:
               exit 0
             fi
           done
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /tmp/pgdg.asc
+          gpg --show-keys --with-colons /tmp/pgdg.asc | grep -q 'B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8'
+          sudo install -m 644 /tmp/pgdg.asc /usr/share/keyrings/pathways-pgdg.asc
+          echo 'deb [signed-by=/usr/share/keyrings/pathways-pgdg.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/pathways-pgdg.list
           sudo apt-get update -qq
           sudo apt-get install -y postgresql-client-18
           echo "PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
