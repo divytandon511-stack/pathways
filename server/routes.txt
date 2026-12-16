@@ -1,0 +1,70 @@
+#Technology
+software|Software developer|Software Developers|BCA or computer science degree|coding and debugging|Build a timetable that flags overlapping classes|Junior developer
+web|Web developer|Web Developers|Web development diploma or BCA|accessible interfaces and APIs|Rebuild a school form for keyboard navigation|Frontend trainee
+data|Data scientist|Data Scientists|Statistics or data science degree|statistics and Python|Chart attendance patterns using fictional data|Junior data analyst
+quality|Software tester|Software Quality Assurance Analysts and Testers|Computer applications diploma or BCA|test design and automation|Write test cases for a library checkout|QA trainee
+database|Database administrator|Database Administrators|Computer science or IT degree|SQL and data modelling|Design a lending database with overdue reports|Database support associate
+systems|Systems analyst|Computer Systems Analysts|Information systems or business computing degree|workflow mapping and requirements|Map a school admission process and propose one fix|Business systems trainee
+#Design
+interface|Interaction designer|Web and Digital Interface Designers|Interaction design or communication design degree|prototyping and user research|Test a bus ticket prototype with three people|Junior UX designer
+product|Industrial designer|Commercial and Industrial Designers|Product design degree|ergonomics and model making|Prototype a one-handed pencil case in cardboard|Design assistant
+graphic|Graphic designer|Graphic Designers|Visual communication diploma or degree|typography and composition|Create a bilingual festival poster series|Junior visual designer
+fashion|Fashion designer|Fashion Designers|Fashion design degree or apparel diploma|textiles and garment construction|Sketch a three-piece collection from fabric scraps|Apparel design assistant
+interior|Interior designer|Interior Designers|Interior design diploma or degree|space planning and materials|Draw two layouts for a small reading room|Interior design assistant
+game|Game designer|Video Game Designers|Game design or interactive media degree|game mechanics and playtesting|Design and playtest a paper strategy game|Junior game designer
+#Science
+statistics|Statistician|Statisticians|Statistics degree with advanced study for research|probability and sampling|Compare random and convenience samples from a deck|Statistical assistant
+microbiology|Microbiologist|Microbiologists|Microbiology degree and supervised laboratory training|cell biology and scientific reporting|Illustrate microbial roles in a food web from published research|Laboratory assistant
+food|Food technologist|Food Scientists and Technologists|Food technology or food science degree|food chemistry and quality control|Compare ingredient labels across five packaged foods|Food quality trainee
+materials|Materials scientist|Materials Scientists|Materials science degree followed by research training|chemistry and material properties|Compare the flexibility of household packaging materials|Materials testing trainee
+biostatistics|Biostatistician|Biostatisticians|Statistics degree followed by biostatistics training|study design and statistical inference|Explain uncertainty in a published health chart|Research data assistant
+operations|Operations researcher|Operations Research Analysts|Mathematics or operations research degree|optimisation and modelling|Find a timetable that uses fewer empty classrooms|Operations analyst
+#Engineering
+civil|Civil engineer|Civil Engineers|Civil engineering degree or diploma|structures and surveying|Build a model bridge from folded paper|Civil engineering trainee
+mechanical|Mechanical engineer|Mechanical Engineers|Mechanical engineering degree or diploma|mechanics and CAD|Model the moving joints in a folding chair|Mechanical design trainee
+electrical|Electrical engineer|Electrical Engineers|Electrical engineering degree or diploma|circuit theory and power systems|Simulate a low-voltage lighting circuit|Electrical engineering trainee
+robotics|Robotics engineer|Robotics Engineers|Mechatronics or robotics engineering degree|control systems and programming|Simulate a robot navigating a grid|Automation trainee
+solar|Solar energy engineer|Solar Energy Systems Engineers|Electrical or renewable energy engineering degree|energy analysis and system design|Map shaded areas on a model rooftop|Solar project trainee
+biomedical|Biomedical engineer|Bioengineers and Biomedical Engineers|Biomedical engineering degree|instrumentation and human physiology|Sketch an accessible hospital equipment interface|Biomedical equipment trainee
+#Commerce
+accounting|Accountant|Accountants and Auditors|BCom with accounting coursework|bookkeeping and reconciliation|Reconcile a fictional shop ledger against receipts|Accounts assistant
+finance|Financial analyst|Financial and Investment Analysts|Finance or commerce degree|financial statements and modelling|Compare two public annual reports in a spreadsheet|Finance trainee
+market|Market researcher|Market Research Analysts and Marketing Specialists|Marketing or economics degree|survey design and analysis|Survey preferences for a school canteen menu|Research associate
+logistics|Logistics planner|Logisticians|Supply chain management diploma or BBA|inventory control and route planning|Plan deliveries for a neighbourhood book drive|Logistics coordinator
+economics|Economist|Economists|Economics degree with postgraduate study for research|econometrics and policy analysis|Track a basket of local prices over a month|Economic research assistant
+budget|Budget analyst|Budget Analysts|Commerce or finance degree|forecasting and cost analysis|Plan three budgets for the same student festival|Budget assistant
+#Humanities
+history|Historian|Historians|History degree with archival research training|source criticism and historical writing|Build a neighbourhood timeline using two archives|Archive assistant
+society|Sociologist|Sociologists|Sociology degree followed by research methods training|interviews and social theory|Compare public spaces using an observation diary|Field researcher
+translation|Translator|Interpreters and Translators|Languages degree or translation diploma|bilingual writing and terminology|Translate a museum caption for two age groups|Junior translator
+library|Librarian|Librarians and Media Collections Specialists|Library and information science qualification|cataloguing and research support|Create a searchable index for a small collection|Library assistant
+social|School social worker|Child, Family, and School Social Workers|Social work degree and supervised placement|community support and case documentation|Map local student support organisations|Community outreach assistant
+counseling|Career counselor|Educational, Guidance, and Career Counselors and Advisors|Psychology or education degree and counseling training|active listening and guidance planning|Create a question guide for a career interview|Guidance programme assistant
+#Health
+nursing|Nurse|Registered Nurses|Recognised nursing programme and required registration|patient care and clinical communication|Design a plain-language patient welcome guide|Staff nurse after registration
+pharmacy|Pharmacist|Pharmacists|Approved pharmacy qualification and registration|pharmaceutical science and documentation|Design a clear medicine storage reminder poster|Registered pharmacist
+physio|Physiotherapist|Physical Therapists|Physiotherapy degree with supervised clinical placement|anatomy and movement analysis|Illustrate the movement of a knee joint using a paper model|Junior physiotherapist after qualification
+nutrition|Dietitian|Dietitians and Nutritionists|Dietetics or nutrition degree with supervised practice|nutrition science and communication|Redesign an ingredient information card|Nutrition programme assistant
+occupational|Occupational therapist|Occupational Therapists|Occupational therapy degree with clinical placements|adaptive design and rehabilitation|Prototype an easier-to-grip pen holder|Occupational therapist after qualification
+education|Health educator|Health Education Specialists|Health education or public health training|community education and communication|Turn a public health leaflet into a comic strip|Health outreach assistant
+#Environment
+wildlife|Wildlife biologist|Zoologists and Wildlife Biologists|Zoology or wildlife science degree|ecology and field observation|Record bird diversity from a fixed observation point|Field assistant
+conservation|Conservation scientist|Conservation Scientists|Forestry or environmental science degree|ecosystem management and mapping|Map tree cover around your school|Conservation field trainee
+plant|Plant scientist|Soil and Plant Scientists|Agriculture or botany degree|plant physiology and soil science|Keep a photo diary of seasonal leaf changes|Agriculture research assistant
+mapping|Cartographer|Cartographers and Photogrammetrists|Geography degree and GIS training|spatial analysis and cartography|Map accessible walking routes near school|GIS technician
+climate|Climate policy analyst|Climate Change Policy Analysts|Environmental studies or economics degree|policy research and evidence synthesis|Compare two city climate action plans|Policy research assistant
+water|Water engineer|Water/Wastewater Engineers|Civil or environmental engineering degree|hydrology and infrastructure planning|Estimate rainwater collection from a model roof|Water project trainee
+#Media
+journalism|Journalist|News Analysts, Reporters, and Journalists|Journalism or mass communication degree|interviewing and fact checking|Report a school event using two independent sources|Trainee reporter
+video|Video editor|Film and Video Editors|Film editing diploma or media degree|story structure and sound editing|Edit the same footage into two different moods|Assistant editor
+photo|Photographer|Photographers|Photography diploma or supervised portfolio training|lighting and composition|Tell a story in five photographs of one street|Photography assistant
+animation|Animator|Special Effects Artists and Animators|Animation or digital arts diploma|storyboarding and motion|Animate a bouncing ball in twelve frames|Junior animator
+writing|Technical writer|Technical Writers|English or technical degree with writing samples|information design and documentation|Rewrite a confusing software tutorial for beginners|Documentation associate
+editing|Book editor|Editors|Literature or publishing degree|copyediting and editorial judgement|Edit a short essay and explain each revision|Editorial assistant
+#Trades
+electronics|Electronics technician|Electrical and Electronic Engineering Technologists and Technicians|CTS Electronics Mechanic|circuit diagrams and testing|Label the parts of a simulated radio circuit|Electronics service apprentice
+drafting|Civil draughtsperson|Architectural and Civil Drafters|CTS Draughtsman Civil|technical drawing and CAD|Draw a classroom floor plan to scale|Drafting apprentice
+instruments|Instrumentation technician|Calibration Technologists and Technicians|CTS Instrument Mechanic|measurement and calibration|Chart readings from two room thermometers|Instrument maintenance apprentice
+electrician|Electrician|Electricians|CTS Electrician|electrical diagrams and safe workshop practice|Draw a lighting layout for a model home|Electrical apprentice
+plumbing|Plumber|Plumbers, Pipefitters, and Steamfitters|CTS Plumber|pipe layouts and maintenance|Trace the water supply on a building plan|Plumbing apprentice
+baking|Baker|Bakers|Bakery and confectionery training|recipe scaling and food hygiene|Scale a bread recipe for a class event|Bakery assistant

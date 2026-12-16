@@ -11,6 +11,7 @@ model Workspace {
   assessments Assessment[]
   slots Slot[]
   saves Saved[]
+  milestones Milestone[]
 }
 model Career {
   id String @id
@@ -22,6 +23,7 @@ model Career {
   steps String[]
   dimension String
   saves Saved[]
+  milestones Milestone[]
 }
 model Assessment {
   id String @id @default(uuid())
@@ -131,4 +133,13 @@ model MeetingNote {
   reservation Reservation @relation(fields:[reservationId],references:[id])
   text String
   createdAt DateTime @default(now())
+}
+
+model Milestone {
+  workspaceId String
+  careerId String
+  step Int
+  workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
+  career Career @relation(fields:[careerId],references:[id])
+  @@id([workspaceId,careerId,step])
 }

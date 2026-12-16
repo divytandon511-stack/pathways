@@ -1,5 +1,5 @@
 # Pathways
-A local career exploration studio for Indian school students. React and Express share a PostgreSQL database through Prisma. Members sign in with an email and password. Each account belongs to one school and has a student, counselor, or school administrator role.
+A career exploration studio for Indian school students. React and Express share a PostgreSQL database through Prisma. Members sign in with an email and password. Each account belongs to one school and has a student, counselor, or school administrator role.
 
 ## Run
 Use Node 22.12+ and PostgreSQL. Install packages with `npm ci`. Run `npm run setup` and then `npm start`. Open http://127.0.0.1:3100. Setup creates a password-protected local database on port 55439 using PostgreSQL tools on PATH or the macOS PostgreSQL 18 installation. Alternatively export DATABASE_URL for both setup and startup. Test with `npm test`.
@@ -10,7 +10,13 @@ Use Node 22.12+ and PostgreSQL. Install packages with `npm ci`. Run `npm run set
 3. A counselor can publish 30-minute slots in **Mentorship**. Students from the same school can book available slots, cancel upcoming appointments, and see shared session notes. Counselors can add notes to their own bookings.
 4. Students can complete the assessment, compare roadmaps, and save careers. School administrators see aggregate assessments, saved careers, practice gaps, and active bookings.
 
-Interest ratings and short original practice items support exploration. They have no psychometric validation. The deterministic ranking weights interest at 75% and one related practice item at 25%. Ties use stable career IDs. Program sources are linked on each roadmap. The single international market indicator is contextual.
+## Recommendation model
+
+The expanded profile has 18 interest ratings, 12 reasoning items, academic background and an optional goal. It is an exploratory inventory without psychometric validation. Existing results retain the original four-career ranking until a student retakes it.
+
+A local text classifier uses a smoothed multinomial likelihood ratio against the pooled occupational vocabulary. Goal evidence uses up to four matching words and a title bonus. The ranking blends occupational interest alignment (65 points), reasoning practice (15), goal evidence (15) and subject context (5). Grade affects roadmap guidance. Scores are sorting signals rather than probabilities. Goals stay on the Pathways server. English words and simple plurals are supported.
+
+To rebuild server/model.json, extract the O*NET 30.0 text database and run `python3 scripts/train.py /path/to/extracted/files`. The model uses adapted occupation, task and interest data from the [O*NET® 30.0 database](https://www.onetcenter.org/db_releases.html), U.S. Department of Labor, Employment and Training Administration (USDOL/ETA), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O*NET® is a trademark of USDOL/ETA. USDOL/ETA has not approved, endorsed or tested these modifications. The occupation links explain the US reference profiles. Study routes and activities are editorial examples for India. Confirm current admissions and registration rules with the institutions. Photography from Unsplash.
 
 ## Optional AI
 Set GEMINI_API_KEY and optionally GEMINI_MODEL before starting the server. Only a career title and templated match reason are sent. On timeout, invalid output or missing credentials the app returns a labelled local counselor question.
