@@ -5,8 +5,8 @@ A career exploration studio for Indian school students. React and Express share 
 Use Node 22.12+ and PostgreSQL. Install packages with `npm ci`. Run `npm run setup` and then `npm start`. Open http://127.0.0.1:3100. Setup creates a password-protected local database on port 55439 using PostgreSQL tools on PATH or the macOS PostgreSQL 18 installation. Alternatively export DATABASE_URL for both setup and startup. Test with `npm test`.
 
 ## Walkthrough
-1. Choose **Create a school workspace** on the login screen. The creator becomes its first administrator. Creating another school with the same display name creates a separate workspace.
-2. From **School**, enter a member’s email, choose their role, and privately share the generated invitation link. It can be redeemed once within 48 hours. The recipient opens the link and chooses their password. The app emails the link when the sender is configured and shows the delivery status and a manual sharing option.
+1. Choose **Create a school workspace** on the login screen. Verify your email using the 15-minute code before the workspace is created. The creator becomes its first administrator. Creating another school with the same display name creates a separate workspace.
+2. From **School**, enter a member’s email, choose their role, and send the invitation. It can be redeemed once within 48 hours. The recipient opens the link and chooses their password. On Render only the recipient receives the link. If delivery fails, send a new invitation.
 3. A counselor can publish 30-minute slots in **Mentorship**. Students from the same school can book available slots, cancel upcoming appointments, and see shared session notes. Counselors can add notes to their own bookings.
 4. Students can complete the assessment, compare roadmaps, and save careers. School administrators see aggregate assessments, saved careers, practice gaps, and active bookings.
 
@@ -29,4 +29,4 @@ The server listens on localhost. Invitation links use the web origin, so a local
 
 ## Account integration checks
 
-With the local server running on port 3100 and DATABASE_URL pointing to the same database, run `node scripts/check-accounts.js`. The checks create temporary accounts across two schools, exercise invited registration, login, permission boundaries, bookings, shared notes and logout, then remove their records.
+Local development without a mail transport allows manual links and skips creator verification. Never expose this mode publicly. With the local server running on port 3100 and DATABASE_URL pointing to the same database, run `node scripts/check-accounts.js`. The checks create temporary accounts across two schools, exercise invited registration, login, permission boundaries, bookings, shared notes and logout, then remove their records.

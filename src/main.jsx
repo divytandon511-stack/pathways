@@ -18,13 +18,14 @@ import './style.css';
 import { Access, Recovery } from './Accounts.jsx';
 
 const roles = { STUDENT: 'Student', COUNSELOR: 'Counselor', SCHOOL_ADMIN: 'School admin' };
+let currentAccount;
 async function api(path, method = 'GET', body) {
   const r = await fetch('/api/' + path, {
     method,
-    headers: { 'Content-Type': 'application/json', 'X-Pathways': 'web' },
+    headers: { 'Content-Type': 'application/json', 'X-Pathways': 'web', ...(currentAccount ? {'X-Pathways-Account':currentAccount} : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (r.status === 401 && !path.startsWith('auth/')) window.dispatchEvent(new Event('session-ended'));
+  if (r.status === 401 && (!path.startsWith('auth/') || path === 'auth/logout')) window.dispatchEvent(new Event('session-ended'));
   if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'Request failed. Try again.');
   return r.status === 204 || r.status === 201 ? null : r.json();
 }
@@ -198,8 +199,8 @@ function Studio({ user, logout }) {
                             onSubmit={(e) => {
                               e.preventDefault();
                               act(async () => {
-                                await api('slots/' + s.id + '/notes', 'POST', { text: note[s.id] });
-                                setNote({ ...note, [s.id]: '' });
+                                await api('slots/' + s.id + '/notes', 'POST', { reservationId: s.reservationId, text: note[s.reservationId] });
+                                setNote({ ...note, [s.reservationId]: '' });
                               });
                             }}
                           >
@@ -208,8 +209,8 @@ function Studio({ user, logout }) {
                               maxLength={600}
                               aria-label="Shared session note"
                               placeholder="Agreed next step"
-                              value={note[s.id] || ''}
-                              onChange={(e) => setNote({ ...note, [s.id]: e.target.value })}
+                              value={note[s.reservationId] || ''}
+                              onChange={(e) => setNote({ ...note, [s.reservationId]: e.target.value })}
                             />
                             <button>Save note</button>
                           </form>
@@ -245,9 +246,14 @@ function App() {
     [failure, setFailure] = useState('');
   const [fragment, setFragment] = useState(location.hash);
   useEffect(() => {
-    const update = () => setFragment(location.hash);
-    window.addEventListener('hashchange', update);
-    return () => window.removeEventListener('hashchange', update);
+    function readFragment() {
+      const value = location.hash;
+      if (/^#(?:reset|invite)=/.test(value)) history.replaceState(null, '', location.pathname);
+      setFragment(value);
+    }
+    readFragment();
+    window.addEventListener('hashchange', readFragment);
+    return () => window.removeEventListener('hashchange', readFragment);
   }, []);
   const params = new URLSearchParams(fragment.slice(1));
   const token = params.get('invite');
@@ -257,7 +263,7 @@ function App() {
     try {
       const response = await fetch('/api/auth/me');
       if (response.status === 401) setUser(null);
-      else if (response.ok) setUser(await response.json());
+      else if (response.ok) { const account = await response.json(); currentAccount = account.id; setUser(account); }
       else throw Error();
     } catch {
       setFailure('Could not connect to Pathways.');
@@ -265,13 +271,18 @@ function App() {
   }
   useEffect(() => {
     restore();
-    const ended = () => setUser(null);
+    const ended = () => {
+      if (currentAccount) sessionStorage.removeItem('draft-' + currentAccount);
+      currentAccount = undefined;
+      setUser(null);
+    };
     window.addEventListener('session-ended', ended);
     return () => window.removeEventListener('session-ended', ended);
   }, []);
   async function logout() {
     await api('auth/logout', 'POST');
     sessionStorage.removeItem('draft-' + user.id);
+    currentAccount = undefined;
     setUser(null);
   }
   if (reset || fragment === '#forgot') return <Recovery key={fragment} api={api} token={reset} />;
@@ -303,9 +314,11 @@ function App() {
     <Studio key={user.id} user={user} logout={logout} />
   ) : (
     <Access
+      key={fragment}
       api={api}
       token={token}
       onLogin={(account) => {
+        currentAccount = account.id;
         setFragment('');
         setUser(account);
       }}

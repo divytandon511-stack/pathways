@@ -1,4 +1,5 @@
-import {actionLink,mailReady,sendMail} from './mail.js';
+import { accountLimits, secureTransport, throttle } from './security.js';
+import {actionLink,mailReady,sendMail,schoolCode,validSchoolCode} from './mail.js';
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { rateLimit } from 'express-rate-limit';
@@ -7,10 +8,11 @@ const derive = promisify(scrypt);
 const digest = token => createHash('sha256').update(token).digest('hex');
 const day = 86_400_000;
 const cookieName = 'pathways_session';
-const cookieOptions = {httpOnly:true, sameSite:'strict', path:'/', secure: process.env.COOKIE_SECURE === 'true' || process.env.NODE_ENV === 'production'};
+const cookieOptions = {httpOnly:true, sameSite:'strict', path:'/', secure: secureTransport};
 const publicFields = {id:true, name:true, email:true, role:true, schoolId:true, workspaceId:true, school:{select:{name:true}}};
 const normalize = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
-const validEmail = email => email.length <= 254 && !/[,;<>]/.test(email) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const validEmail = email => email.length <= 254 &&
+  /^[a-z0-9_+%-]+(?:[.][a-z0-9_+%-]+)*@[a-z0-9-]+(?:[.][a-z0-9-]+)+$/.test(email);
 const hash = async (password, salt) => (await derive(password,salt,64,{N:32768,r:8,p:1,maxmem:64*1024*1024})).toString('hex');
 export const role = (...roles) => (req,res,next) => roles.includes(req.user.role) ? next() : res.status(403).json({error:'Your account does not have access to this action.'});
 
@@ -24,8 +26,9 @@ export function accounts(app, db) {
       if(previous) await tx.loginSession.deleteMany({where:{digest:digest(previous)}});
       if (user.passwordHash) {
         const [current] = await tx.$queryRaw`SELECT "passwordHash" FROM "Account" WHERE id=${user.id} FOR UPDATE`;
-        if (current.passwordHash !== user.passwordHash) return false;
+        if (current?.passwordHash !== user.passwordHash) return false;
       }
+      await tx.loginSession.deleteMany({where:{accountId:user.id,expires:{lte:new Date()}}});
       await tx.loginSession.create({data:{digest:digest(token),accountId:user.id,expires:new Date(Date.now()+7*day)}});
       return true;
     });
@@ -33,11 +36,9 @@ export function accounts(app, db) {
     const {passwordHash,...profile}=user;
     res.cookie(cookieName,token,{...cookieOptions,maxAge:7*day}).json(profile);
   }
-  app.use('/api',(req,res,next)=>{
-    res.set('Cache-Control','no-store');
-    if(req.method!=='GET' && req.headers['x-pathways']!=='web') return res.sendStatus(403);
-    next();
-  });
+  const byAddress = req => digest(normalize(req.body?.email));
+  app.post('/api/auth/login', throttle(15, byAddress, 900000));
+  app.post('/api/auth/forgot', throttle(4, byAddress, 3600000));
   const mailLimit = rateLimit({
     windowMs: 15*60*1000, limit: 12,
     message: {error:'Too many email requests. Try again in 15 minutes.'}
@@ -89,14 +90,26 @@ export function accounts(app, db) {
     if(!account||!ok)return res.status(401).json({error:'Email or password is incorrect.'});
     await signIn(req,res,account);
   });
-  app.post('/api/auth/register',limiter,async(req,res)=>{
+  app.post('/api/auth/register', throttle(4, byAddress, 3600000), limiter,async(req,res)=>{
     const {password,invitation}=req.body??{};
     const email=normalize(req.body?.email);
     const name=typeof req.body?.name==='string'?req.body.name.trim():'';
     const schoolName=typeof req.body?.schoolName==='string'?req.body.schoolName.trim():'';
     if(!validEmail(email)||!name||name.length>100||typeof password!=='string'||password.length<12||password.length>256||
-       (invitation?!/^[a-f0-9]{64}$/.test(invitation):(!schoolName||schoolName.length>150)))
+       (invitation!==undefined?(typeof invitation!=='string'||!/^[a-f0-9]{64}$/.test(invitation)):(!schoolName||schoolName.length>150)))
       return res.status(422).json({error:'Check the form. Use a password of 12–256 characters.'});
+    if (invitation === undefined && (secureTransport || mailReady())) {
+      if (!mailReady()) return res.status(503).json({error:'School verification is unavailable.'});
+      if (!req.body.code) {
+        const sent = await sendMail(email,'Verify your Pathways school email',
+          'To create your school workspace, enter this code within 15 minutes:\n\n'+schoolCode(email)+
+          '\n\nDo not share this code. Ignore this email if you did not request it.');
+        if (!sent) return res.status(503).json({error:'Could not send your verification code. Please try again.'});
+        return res.status(202).json({verificationRequired:true});
+      }
+      if (!validSchoolCode(email,req.body.code))
+        return res.status(422).json({error:'Invalid or expired code. Check your email or restart school creation.'});
+    }
     const salt=randomBytes(16).toString('hex');
     const passwordHash=salt+':'+await hash(password,salt);
     const user=await db.$transaction(async tx=>{
@@ -110,7 +123,7 @@ export function accounts(app, db) {
         schoolId=(await tx.school.create({data:{name:schoolName}})).id;
         assignedRole='SCHOOL_ADMIN';
       }
-      return tx.account.create({data:{name,email,passwordHash,role:assignedRole,school:{connect:{id:schoolId}},workspace:{create:{id:randomBytes(32).toString('hex')}}},select:publicFields});
+      return tx.account.create({data:{name,email,passwordHash,role:assignedRole,school:{connect:{id:schoolId}},workspace:{create:{id:randomBytes(32).toString('hex')}}},select:{...publicFields,passwordHash:true}});
     });
     if(!user)return res.status(400).json({error:'Invitation is invalid, expired, already used, or for another email.'});
     await signIn(req,res,user);
@@ -121,6 +134,7 @@ export function accounts(app, db) {
     if(!session)return res.status(401).json({error:'Sign in to continue.'});
     req.user=session.account;req.workspace=req.user.workspaceId;next();
   });
+  accountLimits(app);
   app.get('/api/auth/me',(req,res)=>res.json(req.user));
   app.post('/api/auth/logout',async(req,res)=>{
     await db.loginSession.deleteMany({where:{digest:digest(tokenOf(req))}});
@@ -139,6 +153,12 @@ export function accounts(app, db) {
     const sent = await sendMail(email,'Your Pathways school invitation',
       'You have been invited to join Pathways as a '+roleName+'. Open the link and register with this email address.\n\n'+
       actionLink('invite',token)+'\n\nThis link works once and expires in 48 hours. If you were not expecting an invitation, ignore this email.');
-    res.json({token,sent});
+    // Only local development without a mail transport supports manual links.
+    if (!secureTransport && !mailReady()) return res.json({token,sent});
+    if (!sent) {
+      await db.invitation.deleteMany({where:{digest:digest(token)}});
+      return res.status(503).json({error:'Email delivery was not confirmed. Please send a new invitation.'});
+    }
+    res.json({sent:true});
   });
 }

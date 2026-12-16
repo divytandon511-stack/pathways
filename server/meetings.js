@@ -4,11 +4,11 @@ export async function schedule(db,user){
   const staff=user.role==='COUNSELOR';
   const slots=await db.appointment.findMany({where:staff?{counselorId:user.id}:{counselor:{schoolId:user.schoolId},OR:[{starts:{gt:new Date()},reservations:{none:{active:true}}},{reservations:{some:{studentId:user.id,active:true}}}]},
     include:{counselor:{select:{name:true}},reservations:{where:{active:true,...(staff?{}:{studentId:user.id})},include:{student:{select:{name:true}},notes:{orderBy:{createdAt:'asc'}}}}},orderBy:{starts:'asc'}});
-  return slots.map(s=>({id:s.id,starts:s.starts,advisor:s.counselor.name,student:s.reservations[0]?.student.name,booked:!!s.reservations.length,logs:s.reservations[0]?.notes.map(n=>({id:n.id,text:n.text}))||[]}));
+  return slots.map(s=>({id:s.id,reservationId:staff?s.reservations[0]?.id:undefined,starts:s.starts,advisor:s.counselor.name,student:s.reservations[0]?.student.name,booked:!!s.reservations.length,logs:s.reservations[0]?.notes.map(n=>({id:n.id,text:n.text}))||[]}));
 }
 export function meetings(app,db){
   app.post('/api/slots',role('COUNSELOR'),async(req,res)=>{
-    const starts=new Date(req.body.starts);
+    const starts=new Date(typeof req.body?.starts==='string'?req.body.starts:NaN);
     if(!Number.isFinite(+starts)||starts<=new Date()||+starts%1800000!==0)return res.status(422).json({error:'Select a future half-hour starting at :00 or :30.'});
     await db.appointment.create({data:{starts,counselorId:req.user.id}});res.sendStatus(201);
   });
@@ -30,8 +30,19 @@ export function meetings(app,db){
   app.post('/api/slots/:id/notes',role('COUNSELOR'),async(req,res)=>{
     const text=typeof req.body?.text==='string'?req.body.text.trim():'';
     if(!text||text.length>600)return res.sendStatus(422);
-    const booking=await db.reservation.findFirst({where:{appointmentId:req.params.id,active:true,appointment:{counselorId:req.user.id}}});
-    if(!booking)return res.sendStatus(404);
-    await db.meetingNote.create({data:{reservationId:booking.id,text}});res.sendStatus(201);
+    const reservationId=req.body?.reservationId;
+    if(typeof reservationId!=='string'||reservationId.length!==36)
+      return res.status(409).json({error:'Refresh your agenda before saving a note.'});
+    const saved=await db.$transaction(async tx=>{
+      const rows=await tx.$queryRaw`SELECT r.id FROM "Reservation" r
+        JOIN "Appointment" a ON a.id=r."appointmentId"
+        WHERE r.id=${reservationId} AND a.id=${req.params.id}
+          AND a."counselorId"=${req.user.id} AND r.active FOR UPDATE OF r`;
+      if(!rows.length)return false;
+      await tx.meetingNote.create({data:{reservationId,text}});
+      return true;
+    });
+    if(!saved)return res.status(409).json({error:'Booking changed. Refresh your agenda before writing a new note.'});
+    res.sendStatus(201);
   });
 }

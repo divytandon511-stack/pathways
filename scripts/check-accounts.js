@@ -1,5 +1,7 @@
 // Run against a local, migrated, running instance using the same DATABASE_URL.
 import 'dotenv/config';
+if (!['localhost','127.0.0.1'].includes(new URL(process.env.DATABASE_URL).hostname))
+  throw Error('Use a local test database.');
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
@@ -41,6 +43,16 @@ try {
   await request('state', { status: 401 });
   const admin = await register(adminBody('school-a')),
     other = await register(adminBody('school-b'));
+  assert.equal(admin.data.passwordHash, undefined);
+  const base = 'http://127.0.0.1:' + (process.env.PORT || 3100) + '/api/';
+  const headers = { Cookie: admin.cookie, 'X-Pathways': 'web', 'Content-Type': 'application/json' };
+  const me = await fetch(base+'auth/me', {headers});
+  assert.equal(me.headers.get('cache-control'), 'no-store');
+  assert.match(me.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal(me.headers.get('x-powered-by'), null);
+  assert.equal((await fetch(base+'state',{headers:{...headers,'X-Pathways-Account':other.data.id}})).status,401);
+  assert.equal((await fetch(base+'auth/logout',{method:'POST',headers:{Cookie:admin.cookie}})).status,403);
+  assert.equal((await fetch(base+'auth/logout',{method:'POST',headers:{...headers,'Sec-Fetch-Site':'cross-site'}})).status,403);
   const invitation = await invite(admin, 'student', 'STUDENT');
   await register({ ...invitation, email: email('wrong') }, 400);
   const student = await register({ ...invitation, role: 'SCHOOL_ADMIN' });
@@ -89,10 +101,12 @@ try {
   assert.equal(assigned[0].milestones, 1);
   assert.equal(assigned[0].email, undefined);
   assert.equal(assigned[0].answers, undefined);
+  const reservationId = (await request('state',{cookie:counselor.cookie})).data.slots[0].reservationId;
+  assert.ok(reservationId);
   await request('slots/' + slot.id + '/notes', {
     method: 'POST',
     cookie: counselor.cookie,
-    body: { text: 'Explore a route' },
+    body: { reservationId, text: 'Explore a route' },
     status: 201,
   });
   assert.equal(
@@ -104,6 +118,9 @@ try {
   await book(student.cookie, false, 204);
   assert.equal((await report(counselor)).people.length, 0);
   await book(student.cookie, true, 204);
+  await request('slots/'+slot.id+'/notes', {
+    method:'POST',cookie:counselor.cookie,body:{reservationId,text:'Outdated draft'},status:409
+  });
   assert.deepEqual((await request('state', { cookie: student.cookie })).data.slots[0].logs, []);
   await request('auth/logout', { method: 'POST', cookie: student.cookie, status: 204 });
   await request('auth/me', { cookie: student.cookie, status: 401 });

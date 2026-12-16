@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { protect } from './security.js';
 import express from 'express';
 import { PrismaClient } from '@prisma/client';
 import { accounts, role } from './accounts.js';
@@ -12,6 +13,7 @@ await db.$transaction(
   catalog.map((c) => db.career.upsert({ where: { id: c.id }, create: c, update: c })),
 );
 const app = express();
+protect(app);
 if (process.env.RENDER === 'true') app.set('trust proxy', 1);
 app.get('/healthz', async (_req, res) => {
   await db.$queryRaw`SELECT 1`;
@@ -82,7 +84,7 @@ app.put('/api/progress/:id', role('STUDENT'), async (req, res) => {
   res.sendStatus(204);
 });
 app.put('/api/saves/:id', role('STUDENT'), async (req, res) => {
-  if (!catalog.some((c) => c.id === req.params.id) || typeof req.body.saved !== 'boolean')
+  if (!catalog.some((c) => c.id === req.params.id) || typeof req.body?.saved !== 'boolean')
     return res.sendStatus(400);
   const key = { workspaceId: req.workspace, careerId: req.params.id };
   if (req.body.saved)
@@ -150,6 +152,9 @@ app.post('/api/reflection', role('STUDENT'), async (req, res) => {
 app.use('/api', (_req, res) => res.sendStatus(404));
 app.use(express.static('dist'));
 app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  if ([400,413,415].includes(err.status))
+    return res.status(err.status).json({error:'Invalid request or unsupported body size.'});
   if (err.code === 'P2002')
     return res.status(409).json({ error: 'This account, time slot or booking already exists.' });
   console.error(err.name);
