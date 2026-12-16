@@ -39,3 +39,5 @@ An independent GitHub schedule checks the 02:17 IST slot at 04:17 IST and retrie
 A failed backup, an unconfirmed Drive copy or an overdue scheduled run triggers one fresh encrypted backup inside the GitHub report workflow. Recovery can proceed even if the initial email fails. A separate job compares the new artifact against Drive and emails the outcome. Failed or unverified recovery leaves a failed Actions run for investigation. The nested backup cannot trigger another report workflow. The second watchdog checks for an existing recovery before starting one. A delayed original run may still complete.
 
 To rehearse, manually run Pathways backup reports on main with scenario missing or failed. Each rehearsal creates one real read-only encrypted snapshot and sends a test-labelled recovery report. It leaves the schedule and existing snapshots intact.
+
+For a notification-only test, choose retry_failed. The workflow skips verification and backup jobs, simulates a failed retry, and sends one labeled failure report through the usual mail step.

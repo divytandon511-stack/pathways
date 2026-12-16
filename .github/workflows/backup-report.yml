@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       scenario:
-        description: Simulate a problem and create a real extra encrypted backup
+        description: retry_failed tests email only. Other options create an extra encrypted backup.
         type: choice
         required: true
-        options: [missing, failed]
+        options: [retry_failed, missing, failed]
   workflow_run:
     workflows: ['Pathways encrypted backup']
     types: [completed]
@@ -21,7 +21,7 @@ permissions:
   actions: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main'))
+    if: github.ref == 'refs/heads/main' && inputs.scenario != 'retry_failed' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     outputs:
@@ -56,7 +56,7 @@ jobs:
   recover:
     # The reusable workflow runs inside this report, never triggering another backup report.
     needs: verify
-    if: always() && !cancelled() && needs.verify.outputs.reason != ''
+    if: always() && !cancelled() && inputs.scenario != 'retry_failed' && needs.verify.outputs.reason != ''
     uses: ./.github/workflows/pathways-backup.yml
     with:
       verify_dedicated: true
@@ -65,7 +65,7 @@ jobs:
       PATHWAYS_DRIVE_OAUTH: ${{ secrets.PATHWAYS_DRIVE_OAUTH }}
   retry_report:
     needs: [verify, recover]
-    if: always() && needs.verify.outputs.reason != ''
+    if: always() && (needs.verify.outputs.reason != '' || (github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.scenario == 'retry_failed'))
     runs-on: ubuntu-24.04
     timeout-minutes: 9
     steps:
@@ -99,6 +99,13 @@ jobs:
             }
           }
           JS
+      - name: Simulate unsuccessful retry without database or Drive access
+        id: fixture
+        if: github.event_name == 'workflow_dispatch' && inputs.scenario == 'retry_failed'
+        continue-on-error: true
+        run: |
+          echo "started=$(date +%s000)" >> "$GITHUB_OUTPUT"
+          exit 1
       - name: Email retry result
         if: always()
         env:
@@ -107,7 +114,13 @@ jobs:
           STARTED: ${{ needs.verify.outputs.started }}
           RESULT: ${{ needs.recover.result }}
           MATCH: ${{ steps.match.outcome }}
+          FIXTURE: ${{ steps.fixture.outcome }}
         run: |
+          if [[ "$FIXTURE" == failure ]]; then
+            RESULT=failure
+            REASON=failed
+            STARTED="${{ steps.fixture.outputs.started }}"
+          fi
           status=failed
           if [[ "$RESULT" == success ]]; then
             status=unconfirmed
@@ -115,10 +128,14 @@ jobs:
           fi
           payload=$(jq -cn --arg status "$status" --arg retry "$REASON" \
             --argjson started "$STARTED" --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
-            '{status:$status,retry:$retry,started:$started,finished:(now*1000|floor),run:$run,attempt:$attempt,testRetry:(env.GITHUB_EVENT_NAME=="workflow_dispatch")}')
+            '{status:$status,retry:$retry,started:$started,finished:(now*1000|floor),run:$run,attempt:$attempt,testRetry:(env.GITHUB_EVENT_NAME=="workflow_dispatch"),simulatedRetry:(env.FIXTURE=="failure")}')
           curl -fsS --max-time 110 --retry 2 --retry-delay 10 \
             -H "Authorization: Bearer $ALERT_KEY" -H 'X-Pathways: web' \
             -H 'Content-Type: application/json' --data "$payload" \
             https://pathways-career-studio.onrender.com/api/internal/backup-report
           echo "Retry report acknowledged: $status"
-          test "$status" = verified
+          if [[ "$FIXTURE" == failure ]]; then
+            test "$status" = failed
+          else
+            test "$status" = verified
+          fi

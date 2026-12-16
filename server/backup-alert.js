@@ -8,7 +8,7 @@ const format=(date,withTime=true)=>new Date(date).toLocaleString('en-IN',{
   timeZone:'Asia/Kolkata',dateStyle:'medium',...(withTime?{timeStyle:'short'}:{})
 })+(withTime?' IST':'');
 
-export function report({status,run,attempt,started,finished,manual,simulation,retry,testRetry},now){
+export function report({status,run,attempt,started,finished,manual,simulation,retry,testRetry,simulatedRetry},now){
   if(!Number.isFinite(started)||started>now+60000||started<now-2*86400000)return;
   if(run!==undefined && (!Number.isSafeInteger(run)||run<1||!Number.isSafeInteger(attempt)||attempt<1))return;
   const labels={verified:'verified',failed:'failed',missing:'overdue',unconfirmed:'verification failed'};
@@ -26,9 +26,11 @@ export function report({status,run,attempt,started,finished,manual,simulation,re
     if(!Object.hasOwn(causes,retry)||!run||simulation!==undefined||status==='missing')return;
     const result={verified:'succeeded',failed:'failed',unconfirmed:'could not be verified'}[status];
     const isTest=testRetry===true;
+    if(simulatedRetry===true && (!isTest || status!=='failed'))return;
     return {
-      subject:(isTest?'[TEST] ':'')+'Pathways | '+format(started,false)+' | Backup retry '+result+(isTest?' ('+retry+')':''),
+      subject:(isTest?'[TEST] ':'')+'Pathways | '+format(started,false)+' | Backup retry '+result+(isTest && !simulatedRetry?' ('+retry+')':''),
       text:[
+        simulatedRetry?'Test only. Both failures were simulated. No backup or upload was attempted. No action is required.':
         isTest?'Recovery test. The original problem was simulated. The retry used a real encrypted snapshot.':null,
         'Reason: '+causes[retry],
         'Retry result: '+result+'. '+details[status],

@@ -66,3 +66,13 @@ test('retry reports distinguish success, failure and missing proof',()=>{
   assert.equal(report({...input,retry:'unknown'},now),undefined);
   assert.equal(report({...input,finished:undefined},now),undefined);
 });
+
+test('isolated failed retry is clearly labeled and cannot report success',()=>{
+  const fixture={...evidence,retry:'failed',status:'failed',testRetry:true,simulatedRetry:true};
+  const message=report(fixture,now);
+  assert.match(message.subject,/^\[TEST\].*Backup retry failed$/);
+  assert.match(message.text,/No backup or upload was attempted/);
+  assert.doesNotMatch(message.text,/used a real encrypted snapshot/);
+  assert.equal(report({...fixture,testRetry:false},now),undefined);
+  assert.equal(report({...fixture,status:'verified'},now),undefined);
+});
