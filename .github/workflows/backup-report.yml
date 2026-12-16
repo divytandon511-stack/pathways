@@ -1,6 +1,13 @@
 name: Pathways backup reports
-run-name: ${{ github.event_name == 'workflow_run' && format('Backup {0} attempt {1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || 'Check scheduled Pathways backup' }}
+run-name: ${{ github.event_name == 'workflow_run' && format('Backup {0} attempt {1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || github.event_name == 'workflow_dispatch' && 'Test Pathways automatic recovery' || 'Check scheduled Pathways backup' }}
 on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Simulate a problem and create a real extra encrypted backup
+        type: choice
+        required: true
+        options: [missing, failed]
   workflow_run:
     workflows: ['Pathways encrypted backup']
     types: [completed]
@@ -14,9 +21,12 @@ permissions:
   actions: read
 jobs:
   verify:
-    if: github.event_name == 'schedule' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    outputs:
+      reason: ${{ steps.check.outputs.reason }}
+      started: ${{ steps.check.outputs.started }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -28,6 +38,7 @@ jobs:
       - id: check
         name: Independently verify the encrypted Drive copy
         env:
+          SCENARIO: ${{ inputs.scenario }}
           GH_TOKEN: ${{ github.token }}
           PATHWAYS_DRIVE_OAUTH: ${{ secrets.PATHWAYS_DRIVE_OAUTH }}
         run: node scripts/backup-report.mjs
@@ -42,6 +53,72 @@ jobs:
             -H 'Content-Type: application/json' --data "$PAYLOAD" \
             https://pathways-career-studio.onrender.com/api/internal/backup-report
           echo "Mail sender acknowledged the report"
-      - name: Surface unsuccessful backup in Actions
-        if: steps.check.outputs.problem == 'true'
-        run: exit 1
+  recover:
+    # The reusable workflow runs inside this report, never triggering another backup report.
+    needs: verify
+    if: always() && !cancelled() && needs.verify.outputs.reason != ''
+    uses: ./.github/workflows/pathways-backup.yml
+    with:
+      verify_dedicated: true
+    secrets:
+      PATHWAYS_BACKUP_URL: ${{ secrets.PATHWAYS_BACKUP_URL }}
+      PATHWAYS_DRIVE_OAUTH: ${{ secrets.PATHWAYS_DRIVE_OAUTH }}
+  retry_report:
+    needs: [verify, recover]
+    if: always() && needs.verify.outputs.reason != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        if: needs.recover.result == 'success'
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/drive-dedicated.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        if: success() && needs.recover.result == 'success' && needs.recover.outputs.archive != ''
+        with:
+          name: ${{ needs.recover.outputs.archive }}
+          path: ${{ runner.temp }}/retry
+      - id: match
+        name: Independently match retry against private Drive
+        if: success() && needs.recover.result == 'success' && needs.recover.outputs.archive != ''
+        env:
+          PATHWAYS_DRIVE_OAUTH: ${{ secrets.PATHWAYS_DRIVE_OAUTH }}
+          ARCHIVE_DIR: ${{ runner.temp }}/retry
+        run: |
+          node --input-type=module <<'JS'
+          import {upload} from './scripts/drive-dedicated.mjs';
+          for(let attempt=1;attempt<=3;attempt++){
+            try {
+              console.log('Retry verified',await upload(process.env,fetch,true));
+              break;
+            } catch {
+              if(attempt===3)throw Error('Retry verification failed');
+              await new Promise(resolve=>setTimeout(resolve,15000));
+            }
+          }
+          JS
+      - name: Email retry result
+        if: always()
+        env:
+          ALERT_KEY: ${{ secrets.PATHWAYS_BACKUP_NOTIFY }}
+          REASON: ${{ needs.verify.outputs.reason }}
+          STARTED: ${{ needs.verify.outputs.started }}
+          RESULT: ${{ needs.recover.result }}
+          MATCH: ${{ steps.match.outcome }}
+        run: |
+          status=failed
+          if [[ "$RESULT" == success ]]; then
+            status=unconfirmed
+            if [[ "$MATCH" == success ]]; then status=verified; fi
+          fi
+          payload=$(jq -cn --arg status "$status" --arg retry "$REASON" \
+            --argjson started "$STARTED" --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
+            '{status:$status,retry:$retry,started:$started,finished:(now*1000|floor),run:$run,attempt:$attempt,testRetry:(env.GITHUB_EVENT_NAME=="workflow_dispatch")}')
+          curl -fsS --max-time 110 --retry 2 --retry-delay 10 \
+            -H "Authorization: Bearer $ALERT_KEY" -H 'X-Pathways: web' \
+            -H 'Content-Type: application/json' --data "$payload" \
+            https://pathways-career-studio.onrender.com/api/internal/backup-report
+          echo "Retry report acknowledged: $status"
+          test "$status" = verified

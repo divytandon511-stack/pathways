@@ -8,7 +8,7 @@ const format=(date,withTime=true)=>new Date(date).toLocaleString('en-IN',{
   timeZone:'Asia/Kolkata',dateStyle:'medium',...(withTime?{timeStyle:'short'}:{})
 })+(withTime?' IST':'');
 
-export function report({status,run,attempt,started,finished,manual,simulation},now){
+export function report({status,run,attempt,started,finished,manual,simulation,retry,testRetry},now){
   if(!Number.isFinite(started)||started>now+60000||started<now-2*86400000)return;
   if(run!==undefined && (!Number.isSafeInteger(run)||run<1||!Number.isSafeInteger(attempt)||attempt<1))return;
   const labels={verified:'verified',failed:'failed',missing:'overdue',unconfirmed:'verification failed'};
@@ -20,6 +20,23 @@ export function report({status,run,attempt,started,finished,manual,simulation},n
     missing:'No completed scheduled backup was found. Check whether the run is delayed or did not start.',
     unconfirmed:'The checker could not verify the backup against Google Drive. Treat this copy as unconfirmed.'
   };
+  if(retry!==undefined){
+    const causes={missing:'No scheduled backup had completed by the check time.',
+      failed:'The original backup or upload failed.',unconfirmed:'The original Drive copy could not be confirmed.'};
+    if(!Object.hasOwn(causes,retry)||!run||simulation!==undefined||status==='missing')return;
+    const result={verified:'succeeded',failed:'failed',unconfirmed:'could not be verified'}[status];
+    const isTest=testRetry===true;
+    return {
+      subject:(isTest?'[TEST] ':'')+'Pathways | '+format(started,false)+' | Backup retry '+result+(isTest?' ('+retry+')':''),
+      text:[
+        isTest?'Recovery test. The original problem was simulated. The retry used a real encrypted snapshot.':null,
+        'Reason: '+causes[retry],
+        'Retry result: '+result+'. '+details[status],
+        status==='verified'?'Verified: '+format(finished):'The automatic retry limit was reached. Review the linked run.',
+        repo+'runs/'+run,folder
+      ].filter(Boolean).join('\n\n')
+    };
+  }
   if(simulation!==undefined){
     if(!Number.isSafeInteger(simulation)||simulation<1||run!==undefined||manual||
        !['failed','missing'].includes(status))return;
@@ -52,7 +69,8 @@ export function backupAlert(app){
     if(!message)return res.sendStatus(400);
     if(!mailReady())return res.sendStatus(503);
     for(const [id,expiry] of delivered)if(expiry<=now)delivered.delete(id);
-    const id=body.simulation ? 'test-'+body.simulation+'-'+body.status :
+    const id=body.retry?'retry-'+body.run+'-'+body.attempt :
+      body.simulation ? 'test-'+body.simulation+'-'+body.status :
       body.run && body.status!=='missing'?body.run+'-'+body.attempt:'watch-'+body.started;
     if(delivered.has(id))return res.sendStatus(204);
     if(sending.has(id))return res.sendStatus(503);

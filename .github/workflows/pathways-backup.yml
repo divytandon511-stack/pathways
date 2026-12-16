@@ -1,5 +1,18 @@
 name: Pathways encrypted backup
 on:
+  workflow_call:
+    inputs:
+      verify_dedicated:
+        type: boolean
+        default: true
+    secrets:
+      PATHWAYS_BACKUP_URL:
+        required: true
+      PATHWAYS_DRIVE_OAUTH:
+        required: true
+    outputs:
+      archive:
+        value: ${{ jobs.backup.outputs.archive }}
   schedule:
     - cron: '47 20 * * *'
   workflow_dispatch:

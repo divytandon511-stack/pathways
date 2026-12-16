@@ -33,3 +33,9 @@ The new client creates a private folder named Pathways daily backups. Move it in
 Pathways backup reports runs after each completed main-branch backup, including manual runs. It downloads the encrypted artifact on a separate GitHub runner and checks the private Drive copy by filename, size and MD5 without creating files. It does not decrypt records or perform a daily database restore. The existing Pathways mail sender delivers the result to the operator. PATHWAYS_BACKUP_NOTIFY authenticates this fixed-recipient request. Its SHA-256 digest is configured in server/backup-alert.js.
 
 An independent GitHub schedule checks the 02:17 IST slot at 04:17 IST and retries at 04:47 IST if delivery was not acknowledged. Manual runs cannot substitute for the scheduled backup. An overdue report can be followed by a report when the run completes. GitHub schedules may be delayed. Keep GitHub failure alerts enabled in case Render or Gmail cannot deliver the report. Both jobs depend on GitHub Actions.
+
+## Automatic recovery
+
+A failed backup, an unconfirmed Drive copy or an overdue scheduled run triggers one fresh encrypted backup inside the GitHub report workflow. Recovery can proceed even if the initial email fails. A separate job compares the new artifact against Drive and emails the outcome. Failed or unverified recovery leaves a failed Actions run for investigation. The nested backup cannot trigger another report workflow. The second watchdog checks for an existing recovery before starting one. A delayed original run may still complete.
+
+To rehearse, manually run Pathways backup reports on main with scenario missing or failed. Each rehearsal creates one real read-only encrypted snapshot and sends a test-labelled recovery report. It leaves the schedule and existing snapshots intact.

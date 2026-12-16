@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {report} from './backup-alert.js';
-import {latestSlot,scheduledRun,outcome} from '../scripts/backup-report.mjs';
+import {latestSlot,scheduledRun,outcome,rehearsal,retryReason} from '../scripts/backup-report.mjs';
 
 const started=Date.parse('2026-12-31T20:47:00Z'),now=started+600000;
 const evidence={run:49817807262,attempt:1,started,finished:now-60000,status:'verified'};
@@ -48,4 +48,21 @@ test('simulations are unmistakable and cannot claim a real run or success',()=>{
     assert.equal(report({...example,status,run:123,attempt:1},now),undefined);
   }
   assert.equal(report({...example,...evidence},now),undefined);
+});
+
+test('only failed, missing and unverifiable backups request recovery',()=>{
+  for(const scenario of ['failed','missing'])
+    assert.equal(retryReason(rehearsal(scenario,now)),scenario);
+  assert.equal(retryReason('unconfirmed'),'unconfirmed');
+  assert.equal(retryReason('verified'),'');
+  assert.equal(retryReason(undefined),'');
+});
+test('retry reports distinguish success, failure and missing proof',()=>{
+  const input={...evidence,retry:'missing'};
+  assert.match(report(input,now).subject,/Backup retry succeeded/);
+  assert.match(report({...input,testRetry:true},now).subject,/^\[TEST\].*missing/);
+  assert.match(report({...input,status:'failed'},now).subject,/retry failed/);
+  assert.match(report({...input,status:'unconfirmed'},now).subject,/could not be verified/);
+  assert.equal(report({...input,retry:'unknown'},now),undefined);
+  assert.equal(report({...input,finished:undefined},now),undefined);
 });

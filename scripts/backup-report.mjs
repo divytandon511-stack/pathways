@@ -35,7 +35,10 @@ function alreadyReported(candidate,start){
     const matches=run.event==='workflow_run' && run.display_title===title;
     if(!matches && run.event!=='schedule')continue;
     if(run.status!=='completed' && matches)return true;
-    if(api('runs/'+run.id+'/jobs').jobs.some(j=>j.steps?.some(s=>s.name==='Email the operator' && s.conclusion==='success')))return true;
+    const jobs=api('runs/'+run.id+'/jobs').jobs;
+    // A retry that already ran must not be launched again by the next watchdog.
+    if(jobs.some(j=>j.name.startsWith('recover / ') && j.conclusion!=='skipped'))return true;
+    if(jobs.some(j=>j.steps?.some(s=>s.name==='Email the operator' && s.conclusion==='success')))return true;
   }
   return false;
 }
@@ -57,10 +60,26 @@ async function verify(run){
     return 'verified';
   }finally{rmSync(dir,{recursive:true,force:true});}
 }
+export function retryReason(status){
+  return ['missing','failed','unconfirmed'].includes(status)?status:'';
+}
+export function rehearsal(scenario,now){
+  const start=latestSlot(now);
+  const fixture={created_at:new Date(start).toISOString(),head_branch:'main',
+    event:scenario==='missing'?'workflow_dispatch':'schedule',status:'completed',conclusion:'failure'};
+  const reason=outcome(scheduledRun([fixture],start),[]);
+  if(reason!==scenario)throw Error('Unexpected simulation result');
+  return reason;
+}
 async function check(){
   const watchdog=process.env.GITHUB_EVENT_NAME==='schedule';
   const now=Date.now();
   const start=latestSlot(now);
+  if(process.env.GITHUB_EVENT_NAME==='workflow_dispatch'){
+    const reason=rehearsal(process.env.SCENARIO,now);
+    appendFileSync(process.env.GITHUB_OUTPUT,'reason='+reason+'\nstarted='+now+'\n');
+    return;
+  }
   let run,status='unconfirmed';
   try{
     if(watchdog){
@@ -81,6 +100,6 @@ async function check(){
   const payload={status,run:run?.id,attempt:run?.run_attempt,manual:run?.event==='workflow_dispatch',
     started:watchdog?start:Date.parse(run?.created_at)||now,finished:Date.parse(run?.updated_at)||undefined};
   console.log('Backup status:',status);
-  appendFileSync(process.env.GITHUB_OUTPUT,'payload='+JSON.stringify(payload)+'\nproblem='+(status!=='verified')+'\n');
+  appendFileSync(process.env.GITHUB_OUTPUT,'payload='+JSON.stringify(payload)+'\nreason='+retryReason(status)+'\nstarted='+now+'\n');
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href)await check();
