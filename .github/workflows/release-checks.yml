@@ -40,4 +40,5 @@ jobs:
           curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:3188/healthz
           node scripts/check-accounts.js
           node scripts/staging.mjs
+          node scripts/classroom.mjs
           node scripts/load-local.mjs

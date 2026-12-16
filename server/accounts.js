@@ -47,6 +47,10 @@ async function verifyPassword(account, password) {
 export function accounts(app, db) {
   const limiter = rateLimit({
     store: windowStore(db, 'auth'),
+    // Preserve per-address throttles and count challenges, failed attempts and
+    // reset requests. A completed sign-in should not exhaust a school's NAT.
+    skipSuccessfulRequests: true,
+    requestWasSuccessful: (_req, res) => res.statusCode === 200 && !!res.getHeader('set-cookie'),
     windowMs: 15 * 60 * 1000,
     limit: 25,
     standardHeaders: 'draft-7',
@@ -219,11 +223,9 @@ export function accounts(app, db) {
           return res.status(202).json({ verificationRequired: true });
         }
         if (!validSchoolCode(email, req.body.code))
-          return res
-            .status(422)
-            .json({
-              error: 'Invalid or expired code. Check your email or restart school creation.',
-            });
+          return res.status(422).json({
+            error: 'Invalid or expired code. Check your email or restart school creation.',
+          });
       }
       const salt = randomBytes(16).toString('hex');
       const passwordHash = salt + ':' + (await hash(password, salt));
