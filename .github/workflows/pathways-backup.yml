@@ -1,0 +1,46 @@
+name: Pathways encrypted backup
+on:
+  schedule:
+    - cron: '47 20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: pathways-database-backup
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Locate compatible PostgreSQL tools
+        run: |
+          for version in 18 17; do
+            if test -x "/usr/lib/postgresql/$version/bin/pg_dump"; then
+              echo "PG_BIN=/usr/lib/postgresql/$version/bin" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client-18
+          echo "PG_BIN=/usr/lib/postgresql/18/bin" >> "$GITHUB_ENV"
+      - name: Encrypt a read-only snapshot
+        env:
+          DATABASE_URL: ${{ secrets.PATHWAYS_BACKUP_URL }}
+          BACKUP_ONLY: '1'
+          ARCHIVE_DIR: ${{ runner.temp }}/encrypted
+        run: |
+          for attempt in 1 2 3; do
+            if node scripts/backup-drill.mjs; then exit 0; fi
+            sleep 20
+          done
+          exit 1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: pathways-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/encrypted/*.pwa
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
