@@ -1,3 +1,4 @@
+import { Evaluation, StudentPermission } from './Reviews.jsx';
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, Download, CalendarPlus } from 'lucide-react';
 
@@ -157,6 +158,19 @@ export function Controls({ api, user, refresh }) {
           <section className="sheet">
             <small>YOUR INFORMATION</small>
             <h2>Data choices</h2>
+            {user.role === 'STUDENT' && (
+              <details className="permission">
+                <summary>Pause guidance activity</summary>
+                <p>
+                  This pauses new submissions and bookings and hides your assessment summary from
+                  school staff. You can export your data or cancel a session. Your school will need
+                  to record permission to resume.
+                </p>
+                <button onClick={() => action(() => api('withdraw', 'POST'), 'Guidance paused.')}>
+                  Confirm pause
+                </button>
+              </details>
+            )}
             <p>
               Your school uses your profile, assessments and progress for guidance. Assigned
               counselors see progress and shared notes. School administrators see member activity.
@@ -197,6 +211,7 @@ export function Controls({ api, user, refresh }) {
               {info.removalAt ? 'Cancel deletion request' : 'Request deletion review'}
             </button>
           </section>
+          {user.role !== 'STUDENT' && <Evaluation api={api} admin={!!info.members} />}
           {info.members && (
             <>
               <section className="sheet">
@@ -214,6 +229,23 @@ export function Controls({ api, user, refresh }) {
                   Suspending access ends sessions and keeps existing bookings and records. Review
                   upcoming meetings before proceeding.
                 </p>
+                <p>
+                  Review any pending requests with the school. At expiry, new guidance activity
+                  pauses and staff summaries are restricted. Records remain available for review and
+                  export.
+                </p>
+                <strong>
+                  {
+                    info.members.filter(
+                      (m) =>
+                        m.role === 'STUDENT' &&
+                        (!m.studentReview?.reviewDue ||
+                          Date.parse(m.studentReview.reviewDue) <= Date.now() ||
+                          m.policy?.removalAt),
+                    ).length
+                  }{' '}
+                  students need attention
+                </strong>
                 {info.members.map((m) => (
                   <div className="row" key={m.id}>
                     <div>
@@ -230,6 +262,9 @@ export function Controls({ api, user, refresh }) {
                         </strong>
                       )}
                     </div>
+                    {m.role === 'STUDENT' && (
+                      <StudentPermission member={m} api={api} action={action} />
+                    )}
                     {m.role !== 'SCHOOL_ADMIN' && (
                       <details>
                         <summary>{m.policy?.disabled ? 'Restore' : 'Suspend'} access</summary>

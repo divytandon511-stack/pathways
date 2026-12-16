@@ -61,6 +61,13 @@ export function Plan({ data, career, api, act }) {
   );
 }
 export function Market({ sector }) {
+  const [snapshot, show] = React.useState(null);
+  React.useEffect(() => {
+    fetch('/api/market')
+      .then((r) => (r.ok ? r.json() : null))
+      .then(show)
+      .catch(() => show(null));
+  }, []);
   const health = sector === 'Health',
     industry = ['Trades', 'Engineering'].includes(sector);
   const [note, url] = health
@@ -74,12 +81,24 @@ export function Market({ sector }) {
           'https://www.ncs.gov.in/Documents/NCS%20E-Newsletter_June%202025.pdf#page=7',
         ]
       : [
-          'All sectors · 1,89,33,219 vacancies recorded from 1 January to 15 December 2024.',
-          'https://www.pib.gov.in/Pressreleaseshare.aspx?PRID=2088563&lang=2&reg=48',
+          'All sectors · More than 3.43 crore vacancies recorded in FY 2025–26 as reported in February 2026.',
+          'https://www.pib.gov.in/PressReleasePage.aspx?PRID=2223849&lang=1&reg=1',
         ];
   return (
     <div className="compareRow">
-      <small>INDIA · HISTORICAL CONTEXT</small>
+      <small>INDIA · NATIONAL CAREER SERVICE</small>
+      {snapshot && (
+        <>
+          <strong>
+            About {snapshot.count.toLocaleString('en-IN')} active vacancies across India
+          </strong>
+          <p>
+            Portal snapshot checked {new Date(snapshot.checked).toLocaleDateString('en-IN')}. All
+            occupations combined. This figure does not affect your match.
+          </p>
+        </>
+      )}
+      <small>Historical context</small>
       {note}
       <p>
         National Career Service portal totals cover different periods and many occupations. Check

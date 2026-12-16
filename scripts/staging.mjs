@@ -129,5 +129,41 @@ try {
   );
 } finally {
   await browser.close();
+}
+
+// Use disposable records only for the permission and professional review lifecycle.
+const reviewPath = 'reviews/' + a.data.id;
+const decision = { decision: 'guardian', days: 90, reference: 'CASE-123456', confirmed: true };
+try {
+  await db.studentReview.create({ data: { accountId: a.data.id } });
+  await call('assessment', a, {}, 'POST', 403);
+  await call(reviewPath, other, decision, 'PUT', 404);
+  await call(reviewPath, a, decision, 'PUT', 403);
+  await call(reviewPath, admin, { ...decision, confirmed: false }, 'PUT', 422);
+  await call(reviewPath, admin, decision, 'PUT', 204);
+  assert.equal((await call('state', a)).data.permission, 'guardian');
+  await db.studentReview.update({
+    where: { accountId: a.data.id },
+    data: { reviewDue: new Date(0) },
+  });
+  assert.equal((await call('state', a)).data.permission, 'overdue');
+  await call('feedback', a, {}, 'PUT', 403);
+  await call(reviewPath, admin, decision, 'PUT', 204);
+  await call('withdraw', a, {}, 'POST', 204);
+  assert.equal((await call('state', a)).data.permission, 'withdrawn');
+  await call('slots/' + slots[0].id, a, { booked: true }, 'PATCH', 403);
+  await call('export', a);
+  const person = (await call('dashboard', admin)).data.people.find((x) => x.id === a.data.id);
+  assert.equal(person.assessments, 0);
+  await call('evaluation', a, null, 'GET', 403);
+  const { modelVersion, cases } = (await call('evaluation', fresh)).data;
+  const verdict = { version: modelVersion, verdict: 'review' };
+  const path = 'evaluation/' + cases[0].key;
+  await call(path, admin, verdict, 'PUT', 403);
+  await call(path, fresh, verdict, 'PUT', 204);
+  assert.equal((await call('evaluation', admin)).data.votes.length, 1);
+  assert.equal((await call('evaluation', other)).data.votes.length, 0);
+  console.log('Permission expiry, withdrawal, export and reviewer isolation passed');
+} finally {
   await db.$disconnect();
 }

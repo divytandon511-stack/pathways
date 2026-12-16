@@ -114,7 +114,14 @@ export function controls(app, db, role, verifyPassword) {
       info.review = await db.schoolReview.findUnique({ where: { schoolId } });
       info.members = await db.account.findMany({
         where: { schoolId },
-        select: { id: true, name: true, email: true, role: true, policy: { select: safe } },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          studentReview: true,
+          policy: { select: safe },
+        },
         orderBy: { name: 'asc' },
       });
       info.events = await db.auditEvent.findMany({

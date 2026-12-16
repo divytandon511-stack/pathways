@@ -1,3 +1,5 @@
+import { refreshMarket } from './market.js';
+import { monitor } from './overnight.js';
 import 'dotenv/config';
 import { protect } from './security.js';
 import { backupAlert } from './backup-alert.js';
@@ -39,10 +41,12 @@ app.get('/healthz', async (_req, res) => {
   res.sendStatus(200);
 });
 app.use(express.json({ limit: '24kb' }));
-backupAlert(app);
+backupAlert(app, db);
+monitor(app, db);
 accounts(app, db);
 meetings(app, db);
 dashboards(app, db);
+app.get('/api/market', async (req, res) => res.json(await refreshMarket()));
 app.get('/api/state', async (req, res) => {
   const where = { workspaceId: req.workspace };
   const [assessment, saves, slots, count, milestones] = await Promise.all([
@@ -59,6 +63,7 @@ app.get('/api/state', async (req, res) => {
   const summary = validProfile(assessment?.answers) ? profile(assessment.answers) : null;
   res.json({
     user: req.user,
+    permission: req.permission,
     catalog,
     occupations,
     summary,

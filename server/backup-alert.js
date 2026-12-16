@@ -1,3 +1,4 @@
+import {recordBackup} from './overnight.js';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {mailReady,sendMail} from './mail.js';
 
@@ -60,7 +61,7 @@ export function report({status,run,attempt,started,finished,manual,simulation,re
       run?repo+'runs/'+run:repo+'workflows/pathways-backup.yml',folder].filter(Boolean).join('\n\n')
   };
 }
-export function backupAlert(app){
+export function backupAlert(app,db){
   const delivered=new Map(),sending=new Set();
   app.post('/api/internal/backup-report',async(req,res)=>{
     const key=req.get('Authorization')||'';
@@ -69,6 +70,7 @@ export function backupAlert(app){
     const now=Date.now(), body=req.body||{};
     const message=report(body,now);
     if(!message)return res.sendStatus(400);
+    await recordBackup(db,body);
     if(!mailReady())return res.sendStatus(503);
     for(const [id,expiry] of delivered)if(expiry<=now)delivered.delete(id);
     const id=body.retry?'retry-'+body.run+'-'+body.attempt :

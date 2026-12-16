@@ -1,3 +1,4 @@
+import { permitted, status } from './reviews.js';
 import { audit } from './controls.js';
 import { role } from './accounts.js';
 export async function schedule(db, user) {
@@ -21,19 +22,27 @@ export async function schedule(db, user) {
       counselor: { select: { name: true } },
       reservations: {
         where: { active: true, ...(staff ? {} : { studentId: user.id }) },
-        include: { student: { select: { name: true } }, notes: { orderBy: { createdAt: 'asc' } } },
+        include: {
+          student: {
+            select: { name: true, studentReview: { select: { decision: true, reviewDue: true } } },
+          },
+          notes: { orderBy: { createdAt: 'asc' } },
+        },
       },
     },
     orderBy: { starts: 'asc' },
   });
   return slots.map((s) => ({
     id: s.id,
-    reservationId: staff ? s.reservations[0]?.id : undefined,
+    reservationId: s.reservations[0]?.id,
     starts: s.starts,
     advisor: s.counselor.name,
     student: s.reservations[0]?.student.name,
     booked: !!s.reservations.length,
-    logs: s.reservations[0]?.notes.map((n) => ({ id: n.id, text: n.text })) || [],
+    logs:
+      staff && !permitted(status(s.reservations[0]?.student.studentReview))
+        ? []
+        : s.reservations[0]?.notes.map((n) => ({ id: n.id, text: n.text })) || [],
   }));
 }
 export function meetings(app, db) {
@@ -120,11 +129,17 @@ export function meetings(app, db) {
     if (typeof reservationId !== 'string' || reservationId.length !== 36)
       return res.status(409).json({ error: 'Refresh your agenda before saving a note.' });
     const saved = await db.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw`SELECT r.id FROM "Reservation" r
+      const rows = await tx.$queryRaw`SELECT r.id,r."studentId" FROM "Reservation" r
         JOIN "Appointment" a ON a.id=r."appointmentId"
         WHERE r.id=${reservationId} AND a.id=${req.params.id}
           AND a."counselorId"=${req.user.id} AND r.active FOR UPDATE OF r`;
       if (!rows.length) return false;
+      if (
+        !permitted(
+          status(await tx.studentReview.findUnique({ where: { accountId: rows[0].studentId } })),
+        )
+      )
+        return false;
       await audit(tx, req.user, 'Shared session note', reservationId);
       await tx.meetingNote.create({ data: { reservationId, text } });
       return true;

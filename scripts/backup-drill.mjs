@@ -34,6 +34,7 @@ function manifestFor(tables){return `WITH checks AS (${tables.map(t=>`SELECT '${
 function inspect(env){
   const expanded=query(env,`SELECT to_regclass('public."AccessPolicy"') IS NOT NULL`)==='t';
   const included=expanded?[...tables,'AccessPolicy','SchoolReview','AuditEvent']:tables;
+  if(query(env,`SELECT to_regclass('public."StudentReview"') IS NOT NULL`)==='t')included.push('StudentReview','GuidanceReview','BackupReceipt');
   const manifest=manifestFor(included);
   const result=JSON.parse(query(env,manifest));
   assert(result.tables===included.length+(expanded?1:0));

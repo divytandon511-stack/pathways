@@ -83,6 +83,7 @@ function Studio({ user, logout }) {
     error('');
   }
   tabs.push('Account');
+  const paused = data?.permission && ['pending', 'withdrawn', 'overdue'].includes(data.permission);
   const icons = {
     Account: ShieldCheck,
     Explore: Compass,
@@ -145,9 +146,20 @@ function Studio({ user, logout }) {
           <p>Opening your studio…</p>
         ) : (
           <fieldset disabled={busy} className="workspace">
+            {paused && (
+              <aside role="status">
+                Guidance paused · {data.permission}. Ask your school to review permission. You can
+                explore careers, export your records and cancel existing bookings.
+              </aside>
+            )}
+            {data.permission === 'existing' && tab === 'Account' && (
+              <p>
+                Your account predates permission reviews. Ask your school to confirm your record.
+              </p>
+            )}
             {tab === 'Explore' && <Explore data={data} api={api} act={act} navigate={navigate} />}
             {tab === 'Compare' && <Compare data={data} />}
-            {tab === 'Assessment' && (
+            {tab === 'Assessment' && !paused && (
               <Assessment
                 data={data}
                 finish={(a) =>

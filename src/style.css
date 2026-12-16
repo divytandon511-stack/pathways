@@ -851,3 +851,28 @@ details {
     font-size: 14pt;
   }
 }
+.permission {
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.permission summary {
+  color: var(--teal);
+}
+.permission form,
+.permission p {
+  margin-top: 0.65rem;
+}
+.permission label {
+  display: block;
+}
+.permission label input:not([type='checkbox']),
+.permission label select {
+  display: block;
+  width: 100%;
+}
+.controls .row:has(.permission) {
+  flex-wrap: wrap;
+  gap: 1rem;
+}

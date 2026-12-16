@@ -76,6 +76,8 @@ model School {
 }
 
 model Account {
+  studentReview StudentReview?
+  guidanceReviews GuidanceReview[]
   policy AccessPolicy?
   id String @id @default(uuid())
   email String @unique
@@ -179,4 +181,31 @@ model RequestWindow {
   hits Int
   expires DateTime
   @@index([expires])
+}
+
+model StudentReview {
+  accountId String @id
+  account Account @relation(fields:[accountId],references:[id],onDelete:Cascade)
+  decision String @default("pending")
+  reference String?
+  reviewedBy String?
+  changedAt DateTime @default(now()) @updatedAt
+  reviewDue DateTime?
+  @@index([reviewDue])
+}
+
+model GuidanceReview {
+  counselorId String
+  counselor Account @relation(fields:[counselorId],references:[id],onDelete:Cascade)
+  caseKey String
+  modelVersion String
+  verdict String
+  reviewedAt DateTime @default(now()) @updatedAt
+  @@id([counselorId,caseKey,modelVersion])
+}
+
+model BackupReceipt {
+  slot DateTime @id
+  run String
+  verifiedAt DateTime
 }

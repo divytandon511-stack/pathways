@@ -1,3 +1,4 @@
+import { visible } from './reviews.js';
 import { audit } from './controls.js';
 import { role } from './accounts.js';
 import { profile, validProfile, catalog } from './catalog.js';
@@ -23,6 +24,7 @@ export function dashboards(app, db) {
           name: true,
           role: true,
           email: admin,
+          studentReview: { select: { reviewDue: true } },
           reservations: {
             where: bookings,
             select: {
@@ -51,7 +53,12 @@ export function dashboards(app, db) {
           })
         : [],
     ]);
-    const people = accounts.map(({ workspace, reservations, ...member }) => {
+    const people = accounts.map(({ workspace, reservations, studentReview, ...member }) => {
+      if (studentReview && (!studentReview.reviewDue || studentReview.reviewDue <= new Date())) {
+        workspace.assessments = [];
+        workspace.saves = [];
+        workspace._count = { milestones: 0, assessments: 0 };
+      }
       const latest = workspace.assessments[0];
       const previous = workspace.assessments[1];
       const previousPractice = validProfile(previous?.answers)
@@ -102,7 +109,7 @@ export function dashboards(app, db) {
     }));
     const feedback = admin
       ? await db.accessPolicy.findMany({
-          where: { account: { schoolId, role: 'STUDENT' }, consentAt: { not: null } },
+          where: { account: { schoolId, role: 'STUDENT', ...visible() }, consentAt: { not: null } },
           select: { feedback: true },
         })
       : [];
@@ -123,7 +130,9 @@ export function dashboards(app, db) {
   });
   // Retain the original aggregate endpoint for open tabs using the previous client.
   app.get('/api/school', role('SCHOOL_ADMIN'), async (req, res) => {
-    const scope = { workspace: { account: { schoolId: req.user.schoolId, role: 'STUDENT' } } };
+    const scope = {
+      workspace: { account: { schoolId: req.user.schoolId, role: 'STUDENT', ...visible() } },
+    };
     const [preferences, runs, bookings] = await Promise.all([
       db.saved.groupBy({ by: ['careerId'], where: scope, _count: true }),
       db.assessment.findMany({ where: scope, select: { answers: true } }),

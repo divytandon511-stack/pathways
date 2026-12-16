@@ -97,8 +97,8 @@ async function check(){
       }
     }
   }catch{console.log('Could not confirm backup status.');}
-  const payload={status,run:run?.id,attempt:run?.run_attempt,manual:run?.event==='workflow_dispatch',
-    started:watchdog?start:Date.parse(run?.created_at)||now,finished:Date.parse(run?.updated_at)||undefined};
+  const payload={status,scheduled:run?.event==='schedule',run:run?.id,attempt:run?.run_attempt,manual:run?.event==='workflow_dispatch',
+    started:Date.parse(run?.created_at)||(watchdog?start:now),finished:Date.parse(run?.updated_at)||undefined};
   console.log('Backup status:',status);
   appendFileSync(process.env.GITHUB_OUTPUT,'payload='+JSON.stringify(payload)+'\nreason='+retryReason(status)+'\nstarted='+now+'\n');
 }

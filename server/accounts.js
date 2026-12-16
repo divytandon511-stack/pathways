@@ -1,3 +1,4 @@
+import { reviews } from './reviews.js';
 import { controls, secondFactor, audit } from './controls.js';
 import { accountLimits, windowStore, secureTransport, throttle } from './security.js';
 import { actionLink, mailReady, sendMail, schoolCode, validSchoolCode } from './mail.js';
@@ -251,6 +252,9 @@ export function accounts(app, db) {
             email,
             passwordHash,
             role: assignedRole,
+            ...(assignedRole === 'STUDENT' && secureTransport
+              ? { studentReview: { create: {} } }
+              : {}),
             school: { connect: { id: schoolId } },
             workspace: { create: { id: randomBytes(32).toString('hex') } },
           },
@@ -288,6 +292,7 @@ export function accounts(app, db) {
     next();
   });
   accountLimits(app, db);
+  reviews(app, db, role);
   controls(app, db, role, verifyPassword);
   app.get('/api/auth/me', (req, res) => res.json(req.user));
   app.post('/api/auth/logout', async (req, res) => {
