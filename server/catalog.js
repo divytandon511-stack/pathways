@@ -202,7 +202,13 @@ export function recommend(a) {
         '/3.' +
         (hits.length ? ' Your goal overlaps with work involving ' + hits.join(', ') + '.' : '') +
         (related ? ' Builds on your subject background.' : '');
-      return { id: c.id, score: Math.round(score * 100) / 100, reason };
+      const points = [
+        65 * affinity,
+        5 * practice[skill],
+        related ? 5 : 0,
+        15 * (1 - Math.exp(-evidence / 4)),
+      ].map((x) => Math.round(x * 100) / 100);
+      return { id: c.id, points, skill, score: Math.round(score * 100) / 100, reason };
     })
     .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
 }

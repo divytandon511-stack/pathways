@@ -1,3 +1,4 @@
+import { Plan, Report, Estimate, Market } from './Guidance.jsx';
 import React, { useState } from 'react';
 import {
   ArrowRight,
@@ -80,7 +81,11 @@ export function Assessment({ data, finish }) {
       <small>Step {page + 1} of 7</small>
       <progress aria-label="Assessment progress" value={page + 1} max="7" />
       <h1>
-        {page < 3 ? 'What sounds enjoyable?' : page < 6 ? 'Try a few puzzles' : 'Your school journey'}
+        {page < 3
+          ? 'What sounds enjoyable?'
+          : page < 6
+            ? 'Try a few puzzles'
+            : 'Your school journey'}
       </h1>
       <p>
         {page < 3
@@ -97,7 +102,11 @@ export function Assessment({ data, finish }) {
               {(q.options || [1, 2, 3, 4, 5]).map((v, i) => {
                 const value = q.options ? i : v;
                 return (
-                  <button key={v} aria-pressed={a[q.key] === value} onClick={() => change(q.key, value)}>
+                  <button
+                    key={v}
+                    aria-pressed={a[q.key] === value}
+                    onClick={() => change(q.key, value)}
+                  >
                     {v}
                   </button>
                 );
@@ -130,9 +139,9 @@ export function Assessment({ data, finish }) {
             />
           </label>
           <p>
-            This exploration is a starting point for a conversation. It has no clinical or admissions
-            use. Your school can see your progress and results. Counselors you book with can see the same
-            summary.
+            This exploration is a starting point for a conversation. It has no clinical or
+            admissions use. Your school can see your progress and results. Counselors you book with
+            can see the same summary.
           </p>
         </div>
       )}
@@ -167,11 +176,12 @@ function Roadmap({ career: c, data, back, act, api }) {
         <img className="cover" src={photo(c)} alt="" />
         <small>{c.sector}</small>
         <h1>{c.title}</h1>
+        <Market sector={c.sector} />
         {result && (
           <div className="hint">
             <strong>Why this route appeared</strong>
             <p>{result.reason}</p>
-            <p>Try this first · {c.summary}</p>
+            <Plan career={c} data={data} api={api} act={act} />
           </div>
         )}
         <div className="choices">
@@ -202,8 +212,8 @@ function Roadmap({ career: c, data, back, act, api }) {
         ))}
         <h3>Research this route</h3>
         <p>
-          These are example routes in India. Confirm current subject rules, fees, selection tests and
-          professional registration with your chosen institute.
+          These are example routes in India. Confirm current subject rules, fees, selection tests
+          and professional registration with your chosen institute.
         </p>
         <div className="choices">
           <a target="_blank" rel="noreferrer" href={c.source}>
@@ -253,6 +263,8 @@ export function Compare({ data }) {
                 items={list.filter((x) => x.id !== selection[1 - i]).map((x) => [x.id, x.title])}
               />
               <p>{eligibility(c, profile.grade, profile.subjects)}</p>
+              <Estimate key={id} career={c} />
+              <Market sector={c.sector} />
               {c.steps.map((s, k) => (
                 <div key={s} className="compareRow">
                   <small>{labels[k]}</small>
@@ -333,7 +345,10 @@ export function Explore({ data, navigate, api, act }) {
               <h3>Interests · out of 5</h3>
               <Bars
                 max={5}
-                items={traits.map((name, i) => ({ name, count: +data.summary.ratings[i].toFixed(1) }))}
+                items={traits.map((name, i) => ({
+                  name,
+                  count: +data.summary.ratings[i].toFixed(1),
+                }))}
               />
             </div>
             <div>
@@ -347,13 +362,15 @@ export function Explore({ data, navigate, api, act }) {
           <details>
             <summary>How the recommendations work</summary>
             <p>
-              We compare your ratings with O*NET occupational interests, then factor in practice answers
-              and subjects. A text classifier trained on job tasks matches words from your goal to
-              occupations. These suggestions help you explore and do not determine eligibility.
+              We compare your ratings with O*NET occupational interests, then factor in practice
+              answers and subjects. A text classifier trained on job tasks matches words from your
+              goal to occupations. These suggestions help you explore and do not determine
+              eligibility.
             </p>
           </details>
         </section>
       )}
+      <Report data={data} />
       {rankings.length > 0 && (
         <div className="hint">
           <button onClick={() => act(async () => setPrompt(await api('reflection', 'POST')))}>
@@ -366,7 +383,8 @@ export function Explore({ data, navigate, api, act }) {
           )}
           {!data.summary && (
             <p>
-              Your original four results are preserved. Take the new assessment to rank all 60 paths.
+              Your original four results are preserved. Take the new assessment to rank all 60
+              paths.
             </p>
           )}
         </div>
@@ -449,11 +467,11 @@ export function Explore({ data, navigate, api, act }) {
       )}
       <footer>
         Occupational profiles and task data adapted from{' '}
-        <a href="https://www.onetcenter.org/database.html">O*NET® 30.0</a>, U.S. Department of Labor,
-        Employment and Training Administration (USDOL/ETA), under{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Indian study routes are
-        illustrative. O*NET® is a trademark of USDOL/ETA. These adaptations have not been approved,
-        endorsed or tested by USDOL/ETA.
+        <a href="https://www.onetcenter.org/database.html">O*NET® 30.0</a>, U.S. Department of
+        Labor, Employment and Training Administration (USDOL/ETA), under{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Indian study routes
+        are illustrative. O*NET® is a trademark of USDOL/ETA. These adaptations have not been
+        approved, endorsed or tested by USDOL/ETA.
       </footer>
     </>
   );

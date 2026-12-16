@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { Users, CalendarDays, BookOpen, Bookmark, Search, ArrowRight, MailPlus } from 'lucide-react';
+import {
+  Users,
+  CalendarDays,
+  BookOpen,
+  Bookmark,
+  Search,
+  ArrowRight,
+  MailPlus,
+} from 'lucide-react';
 import { Bars } from './Explore.jsx';
 import { Invitations } from './Accounts.jsx';
 import { skills } from '../server/profile.js';
@@ -78,7 +86,8 @@ export function Dashboard({ data, report, api, act, navigate, staff }) {
         <section className="sheet">
           <h2>Practice priorities</h2>
           <p>
-            Students with fewer than two correct answers per skill · {participants} completed profiles
+            Students with fewer than two correct answers per skill · {participants} completed
+            profiles
           </p>
           {participants ? (
             <Bars items={gaps} max={participants} />
@@ -121,7 +130,11 @@ export function Dashboard({ data, report, api, act, navigate, staff }) {
               onChange={(e) => search(e.target.value)}
             />
           </label>
-          <select aria-label="Next action" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <select
+            aria-label="Next action"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
             <option value="">All next steps</option>
             {[...new Set(students.map((s) => s.action))].map((a) => (
               <option key={a}>{a}</option>
@@ -192,6 +205,18 @@ export function Dashboard({ data, report, api, act, navigate, staff }) {
       </section>
       {!staff && (
         <div id="invite">
+          <section className="sheet">
+            <small>VOLUNTARY FEEDBACK</small>
+            <h3>Recommendation usefulness</h3>
+            <p>
+              {report.rating
+                ? report.rating.helpful +
+                  ' of ' +
+                  report.rating.total +
+                  ' students found their last rated suggestion useful.'
+                : 'Results appear after five students rate a suggestion.'}
+            </p>
+          </section>
           <Invitations api={api} onSent={() => act()} />
           <section className="sheet">
             <h2>Open invitations</h2>

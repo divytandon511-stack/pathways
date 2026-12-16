@@ -15,6 +15,24 @@ await db.$transaction(
 );
 const app = express();
 protect(app);
+app.use((req, res, next) => {
+  const started = Date.now();
+  const id = crypto.randomUUID();
+  res.set('X-Request-ID', id);
+  res.on('finish', () => {
+    if (res.statusCode >= 500 || Date.now() - started > 3000)
+      console.warn(
+        JSON.stringify({
+          event: 'service',
+          id,
+          status: res.statusCode,
+          route: req.route?.path || 'other',
+          ms: Date.now() - started,
+        }),
+      );
+  });
+  next();
+});
 if (process.env.RENDER === 'true') app.set('trust proxy', 1);
 app.get('/healthz', async (_req, res) => {
   await db.$queryRaw`SELECT 1`;
@@ -34,6 +52,10 @@ app.get('/api/state', async (req, res) => {
     db.assessment.count({ where }),
     db.milestone.findMany({ where, select: { step: true, careerId: true } }),
   ]);
+  const preferences = await db.accessPolicy.findUnique({
+    where: { accountId: req.user.id },
+    select: { feedback: true, consentAt: true },
+  });
   const summary = validProfile(assessment?.answers) ? profile(assessment.answers) : null;
   res.json({
     user: req.user,
@@ -42,6 +64,11 @@ app.get('/api/state', async (req, res) => {
     summary,
     milestones,
     assessment,
+    explanations: summary
+      ? recommend(assessment.answers).map(({ id, points, skill }) => ({ id, points, skill }))
+      : [],
+    feedback: preferences?.feedback,
+    canReview: !!preferences?.consentAt,
     saves: saves.map((s) => s.careerId),
     slots,
     count,
@@ -81,7 +108,11 @@ app.put('/api/progress/:id', role('STUDENT'), async (req, res) => {
     return res.sendStatus(422);
   const key = { workspaceId: req.workspace, careerId: career.id, step };
   if (done)
-    await db.milestone.upsert({ where: { workspaceId_careerId_step: key }, create: key, update: {} });
+    await db.milestone.upsert({
+      where: { workspaceId_careerId_step: key },
+      create: key,
+      update: {},
+    });
   else await db.milestone.deleteMany({ where: key });
   res.sendStatus(204);
 });
@@ -116,7 +147,10 @@ app.post('/api/reflection', role('STUDENT'), async (req, res) => {
       {
         method: 'POST',
         signal: AbortSignal.timeout(8000),
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': process.env.GEMINI_API_KEY,
+        },
         body: JSON.stringify({
           contents: [
             {
@@ -155,8 +189,8 @@ app.use('/api', (_req, res) => res.sendStatus(404));
 app.use(express.static('dist'));
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
-  if ([400,413,415].includes(err.status))
-    return res.status(err.status).json({error:'Invalid request or unsupported body size.'});
+  if ([400, 413, 415].includes(err.status))
+    return res.status(err.status).json({ error: 'Invalid request or unsupported body size.' });
   if (err.code === 'P2002')
     return res.status(409).json({ error: 'This account, time slot or booking already exists.' });
   console.error(err.name);

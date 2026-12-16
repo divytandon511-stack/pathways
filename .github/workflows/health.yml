@@ -1,0 +1,15 @@
+name: Pathways availability
+on:
+  schedule:
+    - cron: '23 */4 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Check web and PostgreSQL availability
+        run: |
+          curl -fsS --max-time 90 --retry 2 --retry-all-errors --retry-delay 12 https://pathways-career-studio.onrender.com/healthz | grep -x OK
+          curl -fsS --max-time 30 --retry 2 https://pathways-career-studio.onrender.com/ | grep 'id="root"'

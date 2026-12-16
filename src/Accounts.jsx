@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 
 export function Access({ api, onLogin, token }) {
+  const [factor, challenge] = useState(false);
   const [verifying, verify] = useState(false);
   const [mode, setMode] = useState(token ? 'join' : 'login');
   const [error, setError] = useState(''),
@@ -15,7 +16,14 @@ export function Access({ api, onLogin, token }) {
       if (mode === 'join') fields.invitation = token;
       const user = await api('auth/' + (mode === 'login' ? 'login' : 'register'), 'POST', fields);
       history.replaceState(null, '', location.pathname);
-      if (user.verificationRequired) { verify(true); return; }
+      if (user.verificationRequired) {
+        verify(true);
+        return;
+      }
+      if (user.factorRequired) {
+        challenge(true);
+        return;
+      }
       onLogin(user);
     } catch (err) {
       setError(err.message);
@@ -83,6 +91,16 @@ export function Access({ api, onLogin, token }) {
                 required
               />
             </label>
+            {factor && (
+              <label>
+                Authenticator or recovery code
+                <input name="otp" autoComplete="one-time-code" maxLength="64" required />
+                <small>
+                  Use a fresh code. A recovery code disables the authenticator so you can set it up
+                  again.
+                </small>
+              </label>
+            )}
             {verifying && (
               <label>
                 Email verification code
@@ -93,7 +111,13 @@ export function Access({ api, onLogin, token }) {
             {mode !== 'login' && <small>Use at least 12 characters.</small>}
             {error && <p role="alert">{error}</p>}
             <button className="primary" disabled={busy}>
-              {mode === 'login' ? 'Sign in' : mode === 'join' ? 'Accept invitation' : verifying ? 'Verify and create school' : 'Create school'}
+              {mode === 'login'
+                ? 'Sign in'
+                : mode === 'join'
+                  ? 'Accept invitation'
+                  : verifying
+                    ? 'Verify and create school'
+                    : 'Create school'}
             </button>
           </form>
           {mode === 'login' && (
@@ -105,6 +129,7 @@ export function Access({ api, onLogin, token }) {
             disabled={busy}
             onClick={() => {
               verify(false);
+              challenge(false);
               setMode(mode === 'login' ? (token ? 'join' : 'create') : 'login');
               setError('');
             }}
@@ -132,7 +157,11 @@ export function Invitations({ api, onSent }) {
     setSent(false);
     setBusy(true);
     try {
-      const result = await api('invitations', 'POST', Object.fromEntries(new FormData(e.currentTarget)));
+      const result = await api(
+        'invitations',
+        'POST',
+        Object.fromEntries(new FormData(e.currentTarget)),
+      );
       setSent(result.sent);
       onSent();
       if (result.token) setLink(location.origin + location.pathname + '#invite=' + result.token);
@@ -161,14 +190,21 @@ export function Invitations({ api, onSent }) {
         <button disabled={busy}>{busy ? 'Sending…' : 'Send invitation'}</button>
       </form>
       {error && <p role="alert">{error}</p>}
-      {sent && <p role="status">Invitation sent. Ask the recipient to check their inbox and spam folder.</p>}
+      {sent && (
+        <p role="status">
+          Invitation sent. Ask the recipient to check their inbox and spam folder.
+        </p>
+      )}
       {link && (
         <label>
-          <p role="status">
-            Local development only. Share this link privately.
-          </p>
+          <p role="status">Local development only. Share this link privately.</p>
           This single-use link expires in 48 hours.
-          <input aria-label="Invitation link" readOnly value={link} onFocus={(e) => e.target.select()} />
+          <input
+            aria-label="Invitation link"
+            readOnly
+            value={link}
+            onFocus={(e) => e.target.select()}
+          />
         </label>
       )}
     </section>
@@ -234,7 +270,13 @@ export function Recovery({ api, token }) {
             ) : (
               <label>
                 Account email
-                <input required type="email" name="email" readOnly={verifying} autoComplete="email" />
+                <input
+                  required
+                  type="email"
+                  name="email"
+                  readOnly={verifying}
+                  autoComplete="email"
+                />
               </label>
             )}
             {error && <p role="alert">{error}</p>}

@@ -67,6 +67,8 @@ enum Role {
 }
 
 model School {
+  review SchoolReview?
+  events AuditEvent[]
   id String @id @default(uuid())
   name String
   users Account[]
@@ -74,6 +76,7 @@ model School {
 }
 
 model Account {
+  policy AccessPolicy?
   id String @id @default(uuid())
   email String @unique
   name String
@@ -142,4 +145,38 @@ model Milestone {
   workspace Workspace @relation(fields:[workspaceId],references:[id],onDelete:Cascade)
   career Career @relation(fields:[careerId],references:[id])
   @@id([workspaceId,careerId,step])
+}
+
+model AccessPolicy {
+  accountId String @id
+  account Account @relation(fields:[accountId],references:[id],onDelete:Cascade)
+  disabled Boolean @default(false)
+  factor String?
+  recovery String?
+  counter BigInt?
+  consentAt DateTime?
+  removalAt DateTime?
+  feedback Json?
+}
+model SchoolReview {
+  schoolId String @id
+  school School @relation(fields:[schoolId],references:[id],onDelete:Cascade)
+  approvedAt DateTime?
+  requestedAt DateTime @default(now())
+}
+model AuditEvent {
+  id String @id @default(uuid())
+  schoolId String
+  school School @relation(fields:[schoolId],references:[id],onDelete:Cascade)
+  actorId String
+  action String
+  targetId String?
+  createdAt DateTime @default(now())
+  @@index([schoolId,createdAt])
+}
+model RequestWindow {
+  key String @id
+  hits Int
+  expires DateTime
+  @@index([expires])
 }

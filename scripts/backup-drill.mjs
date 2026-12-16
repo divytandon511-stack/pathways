@@ -19,7 +19,7 @@ function query(env,sql){
   return run('psql',['-XAtqw','-v','ON_ERROR_STOP=1','-c',sql],env).toString().trim();
 }
 const tables=['Account','Appointment','Assessment','Career','Invitation','LoginSession','MeetingNote','Milestone','Note','Reservation','Saved','School','Slot','Workspace','_prisma_migrations'];
-const manifest=`WITH checks AS (${tables.map(t=>`SELECT '${t}' AS tab,count(*) AS n,
+function manifestFor(tables){return `WITH checks AS (${tables.map(t=>`SELECT '${t}' AS tab,count(*) AS n,
  encode(sha256(convert_to(coalesce(string_agg(h,'' ORDER BY h COLLATE "C"),''),'UTF8')),'hex') AS fingerprint
  FROM (SELECT encode(sha256(convert_to(to_jsonb(r)::text,'UTF8')),'hex') AS h FROM public."${t}" r) rows`).join(' UNION ALL ')})
  SELECT json_build_object('data',(SELECT json_object_agg(tab,json_build_array(n,fingerprint)) FROM checks),
@@ -30,9 +30,13 @@ const manifest=`WITH checks AS (${tables.map(t=>`SELECT '${t}' AS tab,count(*) A
  FROM "School" s JOIN "Account" a ON a."schoolId"=s.id LEFT JOIN "Reservation" r ON r."studentId"=a.id
  LEFT JOIN "MeetingNote" n ON n."reservationId"=r.id LEFT JOIN "Assessment" x ON x."workspaceId"=a."workspaceId"
  WHERE s.name='Sheth Vidya Mandir English High School'))`;
+}
 function inspect(env){
+  const expanded=query(env,`SELECT to_regclass('public."AccessPolicy"') IS NOT NULL`)==='t';
+  const included=expanded?[...tables,'AccessPolicy','SchoolReview','AuditEvent']:tables;
+  const manifest=manifestFor(included);
   const result=JSON.parse(query(env,manifest));
-  assert(result.tables===tables.length);
+  assert(result.tables===included.length+(expanded?1:0));
   return result;
 }
 const dir=process.env.ARCHIVE_DIR || join(homedir(),'Pathways-Backups');
@@ -84,7 +88,7 @@ let remote;
 if(!process.argv[2]){
   remote=connection();
   const before=inspect(remote);
-  const dump=run('pg_dump',['-w','-Fc','--no-owner','--no-acl'],remote);
+  const dump=run('pg_dump',['-w','-Fc','--no-owner','--no-acl','--exclude-table-data=public."RequestWindow"'],remote);
   const after=inspect(remote);
   if(JSON.stringify(before)!==JSON.stringify(after))throw Error('Database changed during snapshot. Retry at a quieter time.');
   seal(dump,before);

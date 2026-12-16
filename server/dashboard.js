@@ -1,3 +1,4 @@
+import { audit } from './controls.js';
 import { role } from './accounts.js';
 import { profile, validProfile, catalog } from './catalog.js';
 import { skills } from './profile.js';
@@ -6,9 +7,13 @@ import { tasks } from './domain.js';
 export function dashboards(app, db) {
   app.get('/api/dashboard', role('SCHOOL_ADMIN', 'COUNSELOR'), async (req, res) => {
     const { schoolId, id } = req.user;
+    await audit(db, req.user, 'Viewed school dashboard');
     const admin = req.user.role === 'SCHOOL_ADMIN';
     const bookings = { active: true, ...(admin ? {} : { appointment: { counselorId: id } }) };
-    const where = { schoolId, ...(admin ? {} : { role: 'STUDENT', reservations: { some: bookings } }) };
+    const where = {
+      schoolId,
+      ...(admin ? {} : { role: 'STUDENT', reservations: { some: bookings } }),
+    };
     const [accounts, invites] = await Promise.all([
       db.account.findMany({
         where,
@@ -20,7 +25,10 @@ export function dashboards(app, db) {
           email: admin,
           reservations: {
             where: bookings,
-            select: { appointment: { select: { starts: true } }, _count: { select: { notes: true } } },
+            select: {
+              appointment: { select: { starts: true } },
+              _count: { select: { notes: true } },
+            },
           },
           workspace: {
             select: {
@@ -81,7 +89,10 @@ export function dashboards(app, db) {
     });
     const students = people.filter((p) => p.role === 'STUDENT');
     const preferences = catalog
-      .map((c) => ({ title: c.title, count: students.filter((p) => p.saved.includes(c.id)).length }))
+      .map((c) => ({
+        title: c.title,
+        count: students.filter((p) => p.saved.includes(c.id)).length,
+      }))
       .filter((p) => p.count)
       .sort((a, b) => b.count - a.count);
     const recent = students.filter((p) => p.practice);
@@ -89,11 +100,25 @@ export function dashboards(app, db) {
       name,
       count: recent.filter((p) => p.practice[i] < 2).length,
     }));
-    res.json({ people, invites, preferences, gaps, participants: recent.length });
+    const feedback = admin
+      ? await db.accessPolicy.findMany({
+          where: { account: { schoolId, role: 'STUDENT' }, consentAt: { not: null } },
+          select: { feedback: true },
+        })
+      : [];
+    const votes = feedback.filter((x) => typeof x.feedback?.helpful === 'boolean');
+    const rating =
+      votes.length >= 5
+        ? { helpful: votes.filter((x) => x.feedback.helpful).length, total: votes.length }
+        : null;
+    res.json({ people, invites, preferences, gaps, participants: recent.length, rating });
   });
   app.delete('/api/invitations', role('SCHOOL_ADMIN'), async (req, res) => {
     if (typeof req.body?.email !== 'string') return res.sendStatus(400);
-    await db.invitation.deleteMany({ where: { schoolId: req.user.schoolId, email: req.body.email } });
+    await db.$transaction([
+      db.invitation.deleteMany({ where: { schoolId: req.user.schoolId, email: req.body.email } }),
+      audit(db, req.user, 'Invitation revoked'),
+    ]);
     res.sendStatus(204);
   });
   // Retain the original aggregate endpoint for open tabs using the previous client.
@@ -110,7 +135,8 @@ export function dashboards(app, db) {
       bookings,
       practice: tasks.map((t) => ({
         dimension: t.dimension,
-        revisit: runs.filter((r) => r.answers[t.key] != null && r.answers[t.key] !== t.correct).length,
+        revisit: runs.filter((r) => r.answers[t.key] != null && r.answers[t.key] !== t.correct)
+          .length,
       })),
     });
   });

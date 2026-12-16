@@ -1,3 +1,5 @@
+import { Controls, Reminder } from './Controls.jsx';
+import { ShieldCheck } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Explore, Assessment, Compare } from './Explore.jsx';
@@ -22,10 +24,15 @@ let currentAccount;
 async function api(path, method = 'GET', body) {
   const r = await fetch('/api/' + path, {
     method,
-    headers: { 'Content-Type': 'application/json', 'X-Pathways': 'web', ...(currentAccount ? {'X-Pathways-Account':currentAccount} : {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Pathways': 'web',
+      ...(currentAccount ? { 'X-Pathways-Account': currentAccount } : {}),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (r.status === 401 && (!path.startsWith('auth/') || path === 'auth/logout')) window.dispatchEvent(new Event('session-ended'));
+  if (r.status === 401 && (!path.startsWith('auth/') || path === 'auth/logout'))
+    window.dispatchEvent(new Event('session-ended'));
   if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'Request failed. Try again.');
   return r.status === 204 || r.status === 201 ? null : r.json();
 }
@@ -75,7 +82,9 @@ function Studio({ user, logout }) {
     window.scrollTo(0, 0);
     error('');
   }
+  tabs.push('Account');
   const icons = {
+    Account: ShieldCheck,
     Explore: Compass,
     Assessment: ClipboardList,
     Compare: Columns2,
@@ -93,7 +102,11 @@ function Studio({ user, logout }) {
           {tabs.map((t) => {
             const Icon = icons[t];
             return (
-              <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => navigate(t)}>
+              <button
+                key={t}
+                aria-current={tab === t ? 'page' : undefined}
+                onClick={() => navigate(t)}
+              >
                 <Icon />
                 {t}
               </button>
@@ -146,7 +159,8 @@ function Studio({ user, logout }) {
                 }
               />
             )}
-            {analytics && tab !== 'Mentorship' && (
+            {tab === 'Account' && <Controls api={api} user={user} refresh={load} />}
+            {analytics && tab !== 'Account' && tab !== 'Mentorship' && (
               <Dashboard
                 data={data}
                 report={analytics}
@@ -166,15 +180,24 @@ function Studio({ user, logout }) {
                     className="memberform"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      const time = new FormData(e.currentTarget).get('start');
+                      const fields = new FormData(e.currentTarget);
+                      const time = fields.get('start'),
+                        weeks = Number(fields.get('weeks'));
                       act(() =>
-                        api('slots', 'POST', { starts: new Date(time + '+05:30').toISOString() }),
+                        api('slots', 'POST', {
+                          weeks,
+                          starts: new Date(time + '+05:30').toISOString(),
+                        }),
                       );
                     }}
                   >
                     <label>
                       Session start (IST, on the hour or half hour)
                       <input name="start" type="datetime-local" step="1800" required />
+                    </label>
+                    <label>
+                      Weekly sessions
+                      <input name="weeks" type="number" min="1" max="8" defaultValue="1" />
                     </label>
                     <button>Publish slot</button>
                   </form>
@@ -191,6 +214,44 @@ function Studio({ user, logout }) {
                         }).format(new Date(s.starts))}{' '}
                         IST
                       </p>
+                      {s.booked && new Date(s.starts) > new Date() && <Reminder slot={s} />}
+                      {!staff && s.booked && !s.logs.length && new Date(s.starts) > new Date() && (
+                        <details>
+                          <summary>Reschedule</summary>
+                          <p>
+                            Save a new reminder and remove your old calendar entry after changing
+                            slots.
+                          </p>
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const id = e.currentTarget.elements.destination.value;
+                              act(() => api('slots/' + id, 'PATCH', { booked: true, from: s.id }));
+                            }}
+                          >
+                            <select
+                              aria-label="New meeting time"
+                              name="destination"
+                              required
+                              defaultValue=""
+                            >
+                              <option value="">Choose another slot</option>
+                              {data.slots
+                                .filter((t) => !t.booked)
+                                .map((t) => (
+                                  <option key={t.id} value={t.id}>
+                                    {t.advisor} ·{' '}
+                                    {new Date(t.starts).toLocaleString('en-IN', {
+                                      timeZone: 'Asia/Kolkata',
+                                    })}{' '}
+                                    IST
+                                  </option>
+                                ))}
+                            </select>
+                            <button>Move booking</button>
+                          </form>
+                        </details>
+                      )}
                       {s.booked && s.logs.map((n) => <p key={n.id}>Session note · {n.text}</p>)}
                     </div>
                     {staff
@@ -199,7 +260,10 @@ function Studio({ user, logout }) {
                             onSubmit={(e) => {
                               e.preventDefault();
                               act(async () => {
-                                await api('slots/' + s.id + '/notes', 'POST', { reservationId: s.reservationId, text: note[s.reservationId] });
+                                await api('slots/' + s.id + '/notes', 'POST', {
+                                  reservationId: s.reservationId,
+                                  text: note[s.reservationId],
+                                });
                                 setNote({ ...note, [s.reservationId]: '' });
                               });
                             }}
@@ -210,7 +274,9 @@ function Studio({ user, logout }) {
                               aria-label="Shared session note"
                               placeholder="Agreed next step"
                               value={note[s.reservationId] || ''}
-                              onChange={(e) => setNote({ ...note, [s.reservationId]: e.target.value })}
+                              onChange={(e) =>
+                                setNote({ ...note, [s.reservationId]: e.target.value })
+                              }
                             />
                             <button>Save note</button>
                           </form>
@@ -263,8 +329,11 @@ function App() {
     try {
       const response = await fetch('/api/auth/me');
       if (response.status === 401) setUser(null);
-      else if (response.ok) { const account = await response.json(); currentAccount = account.id; setUser(account); }
-      else throw Error();
+      else if (response.ok) {
+        const account = await response.json();
+        currentAccount = account.id;
+        setUser(account);
+      } else throw Error();
     } catch {
       setFailure('Could not connect to Pathways.');
     }
