@@ -1,6 +1,11 @@
 name: Verify 17 December 2026 Pathways backup
 on:
   workflow_dispatch:
+    inputs:
+      send_test_email:
+        description: Send one labeled test email after verifying the prior backup
+        type: boolean
+        default: false
   schedule:
     - cron: '55 20 16 12 *'
     - cron: '15,45 21 16 12 *'
@@ -22,6 +27,7 @@ jobs:
       - id: check
         name: Match encrypted artifact against Drive without uploading
         env:
+          SEND_TEST_EMAIL: ${{ inputs.send_test_email }}
           GH_TOKEN: ${{ github.token }}
           PATHWAYS_DRIVE_OAUTH: ${{ secrets.PATHWAYS_DRIVE_OAUTH }}
         run: node scripts/dec17-check.mjs

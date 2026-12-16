@@ -7,10 +7,22 @@ const end = Date.parse('2026-12-17T06:00:00Z');
 const repo = 'https://github.com/divytandon511-stack/pathways/actions/';
 const folder = 'https://drive.google.com/drive/folders/1L08K3Z5-hHGz9oFNpRHdbe1JjHBCwhhw';
 
-export function report({status, run, finished}, now) {
+export function report({status, run, finished, testEmail}, now) {
   if (!['verified','failed','missing','unconfirmed'].includes(status)) return;
   if (run && !/^\d{8,18}$/.test(String(run))) return;
   const time = date => new Date(date).toLocaleString('en-IN', {timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})+' IST';
+  if (testEmail===true) {
+    if (now>=start || status!=='verified' || run!==49817807262 ||
+        !Number.isFinite(finished) || finished>now) return;
+    return {
+      subject:'[TEST] Pathways backup report | Google Drive copy verified',
+      text:[
+        'This is a delivery test for Pathways Backups. The scheduled 17 December check is still pending.',
+        'The earlier backup completed at '+time(finished)+'. Its encrypted Google Drive copy matches the GitHub archive by filename, size and MD5 checksum.',
+        'Rechecked at '+time(now),repo+'runs/'+run,folder
+      ].join('\n\n')
+    };
+  }
   const details = {
     failed:'The scheduled GitHub backup or its Drive upload failed. Check the run details.',
     missing:'No completed scheduled backup was found by the verification deadline.',
@@ -27,7 +39,7 @@ export function report({status, run, finished}, now) {
 }
 
 export function backupAlert(app) {
-  let sending=false, delivered=false;
+  const sending=new Set(), delivered=new Set();
   app.post('/api/internal/backup-dec17', async (req,res)=>{
     const now=Date.now();
     const key=req.get('Authorization') || '';
@@ -35,14 +47,16 @@ export function backupAlert(app) {
         !timingSafeEqual(createHash('sha256').update(key.slice(7)).digest(),digest)) return res.sendStatus(404);
     if (!mailReady()) return res.sendStatus(503);
     if (req.body?.dryRun===true) return res.sendStatus(204);
-    if (now<start || sending) return res.sendStatus(409);
-    if (delivered) return res.sendStatus(204);
+    const kind=req.body?.testEmail===true?'test':'scheduled';
+    if ((kind==='scheduled' && now<start) || sending.has(kind)) return res.sendStatus(409);
+    if (delivered.has(kind)) return res.sendStatus(204);
     const message=report(req.body||{},now);
     if (!message) return res.sendStatus(400);
-    sending=true;
+    sending.add(kind);
     try {
-      delivered=await sendMail('divytandon511@gmail.com',message.subject,message.text);
-      res.sendStatus(delivered?204:503);
-    } finally { sending=false; }
+      const sent=await sendMail('divytandon511@gmail.com',message.subject,message.text);
+      if (sent) delivered.add(kind);
+      res.sendStatus(sent?204:503);
+    } finally { sending.delete(kind); }
   });
 }

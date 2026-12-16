@@ -7,6 +7,7 @@ const start=Date.parse('2026-12-16T20:47:00Z');
 const deadline=Date.parse('2026-12-16T22:47:00Z');
 const end=Date.parse('2026-12-17T06:00:00Z');
 const dry=process.env.GITHUB_EVENT_NAME==='workflow_dispatch';
+const testEmail=dry && process.env.SEND_TEST_EMAIL==='true';
 const now=Date.now();
 function gh(...args){
   return execFileSync('gh',args,{encoding:'utf8',timeout:45000,stdio:['ignore','pipe','pipe'],
@@ -55,6 +56,6 @@ async function check(){
     if(!dry && now<deadline) return;
   }
   if(dry && status!=='verified') throw Error('Rehearsal failed');
-  appendFileSync(process.env.GITHUB_OUTPUT,'payload='+JSON.stringify({status,run,finished,dryRun:dry})+'\n');
+  appendFileSync(process.env.GITHUB_OUTPUT,'payload='+JSON.stringify({status,run,finished,testEmail,dryRun:dry && !testEmail})+'\n');
 }
 await check();
