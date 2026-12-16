@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '47 20 * * *'
   workflow_dispatch:
+    inputs:
+      verify_dedicated:
+        description: Test dedicated Google Drive authorization
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency: pathways-database-backup
@@ -54,19 +59,24 @@ jobs:
           compression-level: 0
   drive:
     needs: backup
+    env:
+      USE_DEDICATED: ${{ inputs.verify_dedicated || vars.PATHWAYS_DEDICATED == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-          sparse-checkout: scripts/drive-backup.mjs
+          sparse-checkout: |
+            scripts/drive-backup.mjs
+            scripts/drive-dedicated.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: ${{ needs.backup.outputs.archive }}
           path: ${{ runner.temp }}/encrypted
       - name: Verify and install rclone
+        if: env.USE_DEDICATED != 'true'
         working-directory: ${{ runner.temp }}
         run: |
           curl -fsSL --retry 3 https://downloads.rclone.org/v1.76.1/rclone-v1.76.1-linux-amd64.zip -o rclone.zip
@@ -74,6 +84,7 @@ jobs:
           unzip -qj rclone.zip '*/rclone' -d drive-bin
           echo "$RUNNER_TEMP/drive-bin" >> "$GITHUB_PATH"
       - name: Verify private destination, upload and check encrypted file
+        if: env.USE_DEDICATED != 'true'
         env:
           PATHWAYS_DRIVE_TOKEN: ${{ secrets.PATHWAYS_DRIVE_TOKEN }}
           DRIVE_FOLDER_ID: ${{ vars.PATHWAYS_DRIVE_FOLDER }}
@@ -81,6 +92,17 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             if node scripts/drive-backup.mjs; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+      - name: Upload and verify with dedicated Pathways OAuth
+        if: env.USE_DEDICATED == 'true'
+        env:
+          PATHWAYS_DRIVE_OAUTH: ${{ secrets.PATHWAYS_DRIVE_OAUTH }}
+          ARCHIVE_DIR: ${{ runner.temp }}/encrypted
+        run: |
+          for attempt in 1 2 3; do
+            if node scripts/drive-dedicated.mjs; then exit 0; fi
             sleep 15
           done
           exit 1
