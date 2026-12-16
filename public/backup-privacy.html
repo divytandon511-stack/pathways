@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy | Pathways Backups</title>
+<link rel="stylesheet" href="/backups.css">
+</head>
+<body>
+<header><a href="/backups.html">✳ Pathways Backups</a><a href="/">Open Pathways</a></header>
+<main>
+<small>Updated 16 December 2026</small>
+<h1>Pathways Backups privacy policy</h1>
+<p>This policy covers the Google Drive connection and encrypted database copies made by <a href="/backups.html">Pathways Backups</a>. The connection belongs to the backup operator. Students and school staff do not need to connect their own Drive accounts.</p>
+<h2>Google data and permissions</h2>
+<p>During setup, the tool checks the Google account email to confirm the backup destination. It requests the <code>drive.file</code> permission for files and folders created with or explicitly opened for the app. It uses folder and file names, identifiers, ownership, sharing status, file sizes and checksums to locate the private folder, avoid duplicates and verify uploads.</p>
+<h2>What the archives contain</h2>
+<p>Backups include account details, password hashes, school memberships, assessment answers and results, saved careers, roadmap progress, appointments and session notes. The workflow encrypts the database snapshot before sending the archive to Drive. The backup operator can decrypt copies for recovery and restore testing.</p>
+<h2>Storage and access</h2>
+<p>GitHub Actions processes the snapshot and keeps an encrypted artifact for 30 days. The private repository stores the Drive authorization in GitHub Actions secrets for scheduled uploads. Google Drive stores encrypted archives and a separate passphrase-protected recovery key. The automated uploader does not need the recovery passphrase.</p>
+<p>The tool uses Google data for backup and recovery operations. It does not sell Google data or use it for advertising or AI training.</p>
+<h2>Retention and disconnection</h2>
+<p>Drive copies remain until the operator removes them. Changes to live records do not automatically change older snapshots. The operator can revoke access in <a href="https://myaccount.google.com/connections">Google Account connections</a>. Revoking a connection stops future uploads through that grant. It does not remove existing copies or stop database snapshots on GitHub.</p>
+<h2>Requests and questions</h2>
+<p>For questions about Drive access or deletion of backup copies, contact the support address displayed on the Google consent screen. Students and staff can contact their school administrator about their records. Never send passwords, recovery codes or backup files with a request.</p>
+</main>
+<footer><a href="/backups.html">Back to Pathways Backups</a></footer>
+</body></html>

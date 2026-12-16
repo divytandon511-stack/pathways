@@ -1,0 +1,13 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f7f2;color:#183830;font:1.05rem/1.65 system-ui,sans-serif}
+header,main,footer{width:100%;max-width:49rem;margin:auto;padding:1.5rem}
+header,footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;align-items:center}
+header{border-bottom:1px solid #ccd9d2}footer{border-top:1px solid #ccd9d2;margin-top:2rem;font-size:.92rem}
+a{color:#126454;text-underline-offset:.2em}
+header a:first-child{font-weight:750;text-decoration:none;letter-spacing:-.025em}
+h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.12;letter-spacing:-.03em;text-wrap:balance}
+h1{font-size:clamp(2.4rem,7vw,4.25rem);margin:.65rem 0 1.25rem}
+h2{font-size:1.8rem;margin:2rem 0 .65rem}
+p{margin:.55rem 0 1rem}small{font-size:.76rem;text-transform:uppercase;letter-spacing:.12em;font-weight:650}
+section{background:linear-gradient(90deg,#07352df5,#123d40a8),url('/images/summit.jpg') center/cover;color:white;padding:clamp(1.25rem,5vw,3.25rem);border-radius:1.25rem}
+section small{color:#def4a5}section p{max-width:33rem}
