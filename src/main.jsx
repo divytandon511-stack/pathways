@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {eligibility,dimensions} from '../server/domain.js';
 import './style.css';
-import {Access,Invitations} from './Accounts.jsx';
+import {Access,Invitations,Recovery} from './Accounts.jsx';
 
 const roles={STUDENT:'Student',COUNSELOR:'Counselor',SCHOOL_ADMIN:'School admin'};
 const blank={grade:'before',subjects:'unknown'};
@@ -74,7 +74,15 @@ function Studio({user,logout}){
 }
 function App(){
   const [user,setUser]=useState(undefined),[failure,setFailure]=useState('');
-  const token=new URLSearchParams(location.hash.slice(1)).get('invite');
+  const [fragment,setFragment]=useState(location.hash);
+  useEffect(()=>{
+    const update=()=>setFragment(location.hash);
+    window.addEventListener('hashchange',update);
+    return ()=>window.removeEventListener('hashchange',update);
+  },[]);
+  const params=new URLSearchParams(fragment.slice(1));
+  const token=params.get('invite');
+  const reset=params.get('reset');
   async function restore(){
     setFailure('');
     try{
@@ -86,9 +94,10 @@ function App(){
   }
   useEffect(()=>{restore();const ended=()=>setUser(null);window.addEventListener('session-ended',ended);return()=>window.removeEventListener('session-ended',ended)},[]);
   async function logout(){await api('auth/logout','POST');sessionStorage.removeItem('draft-'+user.id);setUser(null)}
+  if(reset||fragment==='#forgot')return <Recovery key={fragment} api={api} token={reset}/>;
   if(failure)return <main role="alert">{failure} <button onClick={restore}>Retry</button></main>;
   if(user===undefined)return <main>Opening Pathways…</main>;
-  if(user&&token)return <main className="sheet"><h2>School invitation</h2><p>You are signed in as {user.email}. Sign out to accept this invitation.</p><button onClick={()=>logout().catch(e=>setFailure(e.message))}>Sign out</button> <button onClick={()=>{history.replaceState(null,'',location.pathname);setUser({...user})}}>Continue to my workspace</button></main>;
-  return user?<Studio key={user.id} user={user} logout={logout}/>:<Access api={api} token={token} onLogin={setUser}/>;
+  if(user&&token)return <main className="sheet"><h2>School invitation</h2><p>You are signed in as {user.email}. Sign out to accept this invitation.</p><button onClick={()=>logout().catch(e=>setFailure(e.message))}>Sign out</button> <button onClick={()=>{history.replaceState(null,'',location.pathname);setFragment('');setUser({...user})}}>Continue to my workspace</button></main>;
+  return user?<Studio key={user.id} user={user} logout={logout}/>:<Access api={api} token={token} onLogin={account=>{setFragment('');setUser(account)}}/>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

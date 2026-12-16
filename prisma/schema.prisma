@@ -76,6 +76,8 @@ model Account {
   email String @unique
   name String
   passwordHash String
+  resetDigest String? @unique
+  resetExpires DateTime?
   role Role
   schoolId String
   school School @relation(fields:[schoolId],references:[id])

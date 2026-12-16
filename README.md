@@ -6,7 +6,7 @@ Use Node 22.12+ and PostgreSQL. Install packages with `npm ci`. Run `npm run set
 
 ## Walkthrough
 1. Choose **Create a school workspace** on the login screen. The creator becomes its first administrator. Creating another school with the same display name creates a separate workspace.
-2. From **School**, enter a member’s email, choose their role, and privately share the generated invitation link. It can be redeemed once within 48 hours. The recipient opens the link and chooses their password. Invitations appear in the interface for manual delivery.
+2. From **School**, enter a member’s email, choose their role, and privately share the generated invitation link. It can be redeemed once within 48 hours. The recipient opens the link and chooses their password. The app emails the link when the sender is configured and shows the delivery status and a manual sharing option.
 3. A counselor can publish 30-minute slots in **Mentorship**. Students from the same school can book available slots, cancel upcoming appointments, and see shared session notes. Counselors can add notes to their own bookings.
 4. Students can complete the assessment, compare roadmaps, and save careers. School administrators see aggregate assessments, saved careers, practice gaps, and active bookings.
 
@@ -19,7 +19,7 @@ Set GEMINI_API_KEY and optionally GEMINI_MODEL before starting the server. Only 
 
 Passwords use salted scrypt hashes. The server stores hashes of session and invitation tokens. HTTP-only session cookies expire after seven days. Signing out immediately revokes the current session. The API checks the role and school from the authenticated session. Anonymous demo records stay in the database without being assigned to new accounts.
 
-The server listens on localhost. Invitation links use the web origin, so a localhost link works only on the computer serving Pathways. For remote users, serve the application through an HTTPS reverse proxy and set NODE_ENV=production for Secure cookies. Password recovery, email delivery, and institutional identity verification are outside this build.
+The server listens on localhost. Invitation links use the web origin, so a localhost link works only on the computer serving Pathways. For remote users, serve the application through an HTTPS reverse proxy and set NODE_ENV=production for Secure cookies. Set APP_ORIGIN to the public HTTPS origin. Deploy integrations/google-mail/Code.gs as a Google Apps Script web app running as the sender. Set PATHWAYS_MAIL_SECRET to the same random 32-byte hex string in Script Properties and on the server, and PATHWAYS_MAIL_URL to the deployed /exec URL on the server. Keep the signing secret private. Forgot password sends a single-use link valid for 30 minutes and successful resets revoke existing sessions.
 
 ## Account integration checks
 
