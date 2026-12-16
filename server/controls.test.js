@@ -20,3 +20,11 @@ test('explanations add up and respect the scoring bounds', () => {
     assert.ok(r.points.every((v, i) => v >= 0 && v <= [65, 15, 5, 15][i]));
   }
 });
+
+import { windowStore } from './security.js';
+test('limits stacked on the same request identify independent database windows', () => {
+  const a = windowStore({}, 'sensitive'),
+    b = windowStore({}, 'writes');
+  assert.ok(a.prefix);
+  assert.notEqual(a.prefix, b.prefix);
+});

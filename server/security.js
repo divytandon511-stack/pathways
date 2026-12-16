@@ -71,6 +71,7 @@ export function windowStore(db, scope) {
       .update(scope + '|' + k)
       .digest('hex');
   return {
+    prefix: scope + '|',
     init(options) {
       ms = options.windowMs;
     },
