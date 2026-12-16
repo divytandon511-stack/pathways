@@ -8,7 +8,7 @@ const format=(date,withTime=true)=>new Date(date).toLocaleString('en-IN',{
   timeZone:'Asia/Kolkata',dateStyle:'medium',...(withTime?{timeStyle:'short'}:{})
 })+(withTime?' IST':'');
 
-export function report({status,run,attempt,started,finished,manual},now){
+export function report({status,run,attempt,started,finished,manual,simulation},now){
   if(!Number.isFinite(started)||started>now+60000||started<now-2*86400000)return;
   if(run!==undefined && (!Number.isSafeInteger(run)||run<1||!Number.isSafeInteger(attempt)||attempt<1))return;
   const labels={verified:'verified',failed:'failed',missing:'overdue',unconfirmed:'verification failed'};
@@ -20,6 +20,19 @@ export function report({status,run,attempt,started,finished,manual},now){
     missing:'No completed scheduled backup was found. Check whether the run is delayed or did not start.',
     unconfirmed:'The checker could not verify the backup against Google Drive. Treat this copy as unconfirmed.'
   };
+  if(simulation!==undefined){
+    if(!Number.isSafeInteger(simulation)||simulation<1||run!==undefined||manual||
+       !['failed','missing'].includes(status))return;
+    const scenario=status==='failed'?'Failed':'Missed';
+    return {
+      subject:'[TEST] Pathways | '+scenario+' backup notification',
+      text:[
+        'Simulation only. No action is needed. This test did not change the real backup schedule or school records.',
+        'Example alert: '+details[status],
+        'Tested: '+format(now),repo+'runs/'+simulation
+      ].join('\n\n')
+    };
+  }
   const label=manual?'Manual':'Scheduled';
   return {
     subject:'Pathways | '+format(started,false)+' | '+label+' backup '+labels[status],
@@ -39,7 +52,8 @@ export function backupAlert(app){
     if(!message)return res.sendStatus(400);
     if(!mailReady())return res.sendStatus(503);
     for(const [id,expiry] of delivered)if(expiry<=now)delivered.delete(id);
-    const id=body.run && body.status!=='missing'?body.run+'-'+body.attempt:'watch-'+body.started;
+    const id=body.simulation ? 'test-'+body.simulation+'-'+body.status :
+      body.run && body.status!=='missing'?body.run+'-'+body.attempt:'watch-'+body.started;
     if(delivered.has(id))return res.sendStatus(204);
     if(sending.has(id))return res.sendStatus(503);
     sending.add(id);

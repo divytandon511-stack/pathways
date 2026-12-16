@@ -1,0 +1,28 @@
+name: Test Pathways failed and missed emails
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  simulate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - id: fixtures
+        name: Classify synthetic runs without accessing production data
+        run: node scripts/simulate-alerts.mjs
+      - name: Send the two labeled test reports to the operator
+        env:
+          ALERT_KEY: ${{ secrets.PATHWAYS_BACKUP_NOTIFY }}
+          FAILED: ${{ steps.fixtures.outputs.failed }}
+          MISSING: ${{ steps.fixtures.outputs.missing }}
+        run: |
+          for payload in "$FAILED" "$MISSING"; do
+            curl -fsS --max-time 120 -H "Authorization: Bearer $ALERT_KEY" \
+              -H 'X-Pathways: web' -H 'Content-Type: application/json' --data "$payload" \
+              https://pathways-career-studio.onrender.com/api/internal/backup-report
+            echo 'Report acknowledged'
+          done

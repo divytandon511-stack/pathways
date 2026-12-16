@@ -38,3 +38,14 @@ test('failure and missing reports are distinct from later success',()=>{
   jobs[1].steps.push({name:'Upload and verify with dedicated Pathways OAuth',conclusion:'success'});
   assert.equal(outcome(run,jobs),'check');
 });
+test('simulations are unmistakable and cannot claim a real run or success',()=>{
+  const example={started,simulation:12345};
+  for(const status of ['failed','missing']){
+    const message=report({...example,status},now);
+    assert.match(message.subject,/^\[TEST\]/);
+    assert.match(message.text,/Simulation only/);
+    assert.ok(message.text.includes(report({started,status},now).text.split('\n')[0]));
+    assert.equal(report({...example,status,run:123,attempt:1},now),undefined);
+  }
+  assert.equal(report({...example,...evidence},now),undefined);
+});
