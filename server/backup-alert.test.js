@@ -1,24 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {report} from './backup-alert.js';
-const now=Date.parse('2026-12-16T20:55:00Z');
-test('backup notification uses India time and fixed links',()=>{
-  const message=report({status:'verified',run:49817807262,finished:now-60000},now);
-  assert.match(message.text,/17 Dec 2026/);
+import {latestSlot,scheduledRun,outcome} from '../scripts/backup-report.mjs';
+
+const started=Date.parse('2026-12-31T20:47:00Z'),now=started+600000;
+const evidence={run:49817807262,attempt:1,started,finished:now-60000,status:'verified'};
+test('reports roll over in India time and distinguish manual backups',()=>{
+  const message=report(evidence,now);
+  assert.match(message.subject,/1 Jan 2027.*Scheduled backup verified/);
   assert.match(message.text,/runs\/49817807262/);
   assert.match(message.text,/MD5/);
+  assert.match(report({...evidence,manual:true},now).subject,/Manual backup/);
 });
-test('incomplete evidence cannot produce a success message',()=>{
-  assert.equal(report({status:'verified'},now),undefined);
-  for(const status of ['failed','missing','unconfirmed'])
-    assert.match(report({status},now).subject,/needs attention/);
+test('incomplete or stale evidence cannot produce a success message',()=>{
+  assert.equal(report({status:'verified',started},now),undefined);
+  assert.equal(report(evidence,now+3*86400000),undefined);
+  assert.equal(report({...evidence,finished:started-1},now),undefined);
 });
-test('manual email is labeled and cannot stand in for the scheduled report',()=>{
-  const test={testEmail:true,status:'verified',run:49817807262,finished:Date.parse('2026-12-16T14:19:00Z')};
-  const before=Date.parse('2026-12-16T14:31:00Z');
-  assert.match(report(test,before).subject,/^\[TEST\]/);
-  assert.match(report(test,before).text,/still pending/);
-  assert.equal(report({...test,status:'failed'},before),undefined);
-  assert.equal(report(test,now),undefined);
-  assert.equal(report({...test,testEmail:false},now),undefined);
+test('daily watchdog does not count manual or previous backups',()=>{
+  assert.equal(latestSlot(started+7200000),started);
+  assert.equal(latestSlot(started-1),started-86400000);
+  const run={created_at:new Date(started).toISOString(),head_branch:'main',event:'schedule'};
+  const other=[{...run,event:'workflow_dispatch'},{...run,created_at:new Date(started-1).toISOString()}];
+  assert.equal(scheduledRun(other,started),undefined);
+  assert.equal(scheduledRun([...other,run],started),run);
+});
+test('failure and missing reports are distinct from later success',()=>{
+  for(const status of ['failed','missing','unconfirmed']){
+    const message=report({status,started},now);
+    assert.doesNotMatch(message.subject,/verified/);
+  }
+  assert.equal(outcome(null,[]),'missing');
+  assert.equal(outcome({status:'completed',conclusion:'cancelled'},[]),'failed');
+  const run={status:'completed',conclusion:'success'};
+  const jobs=[{name:'backup',conclusion:'success'},{name:'drive',conclusion:'success',steps:[]}];
+  assert.equal(outcome(run,jobs),'unconfirmed');
+  jobs[1].steps.push({name:'Upload and verify with dedicated Pathways OAuth',conclusion:'success'});
+  assert.equal(outcome(run,jobs),'check');
 });

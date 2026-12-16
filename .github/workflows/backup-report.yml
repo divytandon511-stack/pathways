@@ -1,0 +1,47 @@
+name: Pathways backup reports
+run-name: ${{ github.event_name == 'workflow_run' && format('Backup {0} attempt {1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || 'Check scheduled Pathways backup' }}
+on:
+  workflow_run:
+    workflows: ['Pathways encrypted backup']
+    types: [completed]
+    branches: [main]
+  schedule:
+    # 04:17 IST, then a retry at 04:47 if notification failed.
+    - cron: '47 22 * * *'
+    - cron: '17 23 * * *'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.event_name == 'schedule' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/backup-report.mjs
+            scripts/drive-dedicated.mjs
+          sparse-checkout-cone-mode: false
+      - id: check
+        name: Independently verify the encrypted Drive copy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATHWAYS_DRIVE_OAUTH: ${{ secrets.PATHWAYS_DRIVE_OAUTH }}
+        run: node scripts/backup-report.mjs
+      - name: Email the operator
+        if: steps.check.outputs.payload != ''
+        env:
+          ALERT_KEY: ${{ secrets.PATHWAYS_BACKUP_NOTIFY }}
+          PAYLOAD: ${{ steps.check.outputs.payload }}
+        run: |
+          curl -fsS --max-time 110 --retry 2 --retry-delay 10 \
+            -H "Authorization: Bearer $ALERT_KEY" -H 'X-Pathways: web' \
+            -H 'Content-Type: application/json' --data "$PAYLOAD" \
+            https://pathways-career-studio.onrender.com/api/internal/backup-report
+          echo "Mail sender acknowledged the report"
+      - name: Surface unsuccessful backup in Actions
+        if: steps.check.outputs.problem == 'true'
+        run: exit 1
