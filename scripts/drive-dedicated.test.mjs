@@ -31,7 +31,7 @@ function setup(t,options={}) {
     if(url.includes('/'+id+'?'))return Response.json({...details,id,name,parents:[folder],size:data.length,md5Checksum:options.bad?'bad':createHash('md5').update(data).digest('hex')});
     return Response.json({files:options.existing?[{id}]:[]});
   }
-  return {run:()=>upload(env,mock),calls,name};
+  return {run:(verifyOnly=false)=>upload(env,mock,verifyOnly),calls,name};
 }
 test('refreshes and verifies a private upload',async t=>{
   const x=setup(t);assert.equal(await x.run(),x.name);assert.equal(x.calls.length,5);
@@ -43,3 +43,8 @@ for(const [option,count] of [['invalid',0],['shared',2],['revoked',1],['bad',5]]
   test('rejects '+option,async t=>{
     const x=setup(t,{[option]:true});await assert.rejects(x.run());assert.equal(x.calls.length,count);
   });
+test('verification never creates a missing file',async t=>{
+  const x=setup(t);
+  await assert.rejects(x.run(true),/Drive copy missing/);
+  assert.ok(!x.calls.some(u=>u.includes('/upload/')));
+});

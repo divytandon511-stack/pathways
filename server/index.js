@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { protect } from './security.js';
+import { backupAlert } from './backup-alert.js';
 import express from 'express';
 import { PrismaClient } from '@prisma/client';
 import { accounts, role } from './accounts.js';
@@ -20,6 +21,7 @@ app.get('/healthz', async (_req, res) => {
   res.sendStatus(200);
 });
 app.use(express.json({ limit: '24kb' }));
+backupAlert(app);
 accounts(app, db);
 meetings(app, db);
 dashboards(app, db);

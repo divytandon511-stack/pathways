@@ -8,7 +8,7 @@ const scope = 'https://www.googleapis.com/auth/drive.file';
 const files = 'https://www.googleapis.com/drive/v3/files';
 const validId = id => typeof id === 'string' && /^[\w-]{20,}$/.test(id);
 
-export async function upload(env, request = fetch) {
+export async function upload(env, request = fetch, verifyOnly = false) {
   const names = readdirSync(env.ARCHIVE_DIR);
   const name = names[0];
   if (names.length !== 1 || !/^pathways-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z\.pwa$/.test(name))
@@ -51,6 +51,7 @@ export async function upload(env, request = fetch) {
   const existing = await drive(files+'?'+query);
   if (existing.nextPageToken || existing.files.length>1) throw Error('Duplicate backup names');
   let id = existing.files[0]?.id;
+  if (!id && verifyOnly) throw Error('Drive copy missing');
   if (!id) {
     const boundary = randomBytes(24).toString('hex');
     const body = Buffer.concat([

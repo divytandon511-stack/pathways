@@ -1,0 +1,38 @@
+name: Verify 17 December 2026 Pathways backup
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '55 20 16 12 *'
+    - cron: '15,45 21 16 12 *'
+    - cron: '17,47 22 16 12 *'
+    - cron: '17 23 16 12 *'
+concurrency: pathways-dec17-check
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - id: check
+        name: Match encrypted artifact against Drive without uploading
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATHWAYS_DRIVE_OAUTH: ${{ secrets.PATHWAYS_DRIVE_OAUTH }}
+        run: node scripts/dec17-check.mjs
+      - name: Email the operator
+        if: steps.check.outputs.payload != ''
+        env:
+          ALERT_KEY: ${{ secrets.PATHWAYS_DEC17_NOTIFY }}
+          PAYLOAD: ${{ steps.check.outputs.payload }}
+        run: |
+          curl -fsS --max-time 120 --retry 2 --retry-delay 10 \
+            -H "Authorization: Bearer $ALERT_KEY" -H 'X-Pathways: web' \
+            -H 'Content-Type: application/json' --data "$PAYLOAD" \
+            https://pathways-career-studio.onrender.com/api/internal/backup-dec17
+          echo "Notification endpoint acknowledged the request"
