@@ -876,3 +876,47 @@ details {
   flex-wrap: wrap;
   gap: 1rem;
 }
+
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+.review-grid div {
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 0.8rem;
+}
+.review-grid strong {
+  display: block;
+  font-size: 1.45rem;
+}
+.skip-main {
+  position: fixed;
+  z-index: 1000;
+  left: 0.75rem;
+  top: 0.75rem;
+  padding: 0.8rem;
+  background: white;
+  color: var(--ink);
+  transform: translateY(-180%);
+}
+.skip-main:focus {
+  transform: none;
+}
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #174f93;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px white;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}

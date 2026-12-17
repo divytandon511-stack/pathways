@@ -1,4 +1,4 @@
-import { visible } from './reviews.js';
+import { visible, permitted, status } from './reviews.js';
 import { audit } from './controls.js';
 import { role } from './accounts.js';
 import { profile, validProfile, catalog } from './catalog.js';
@@ -24,7 +24,7 @@ export function dashboards(app, db) {
           name: true,
           role: true,
           email: admin,
-          studentReview: { select: { reviewDue: true } },
+          studentReview: { select: { reviewDue: true, decision: true } },
           reservations: {
             where: bookings,
             select: {
@@ -54,7 +54,7 @@ export function dashboards(app, db) {
         : [],
     ]);
     const people = accounts.map(({ workspace, reservations, studentReview, ...member }) => {
-      if (studentReview && (!studentReview.reviewDue || studentReview.reviewDue <= new Date())) {
+      if (!permitted(status(studentReview))) {
         workspace.assessments = [];
         workspace.saves = [];
         workspace._count = { milestones: 0, assessments: 0 };

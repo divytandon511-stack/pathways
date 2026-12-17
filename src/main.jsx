@@ -79,6 +79,9 @@ function Studio({ user, logout }) {
   }
   function navigate(t) {
     setTab(t);
+    requestAnimationFrame(() =>
+      document.getElementById('workspace')?.focus({ preventScroll: true }),
+    );
     window.scrollTo(0, 0);
     error('');
   }
@@ -95,11 +98,21 @@ function Studio({ user, logout }) {
   };
   return (
     <>
+      <a
+        className="skip-main"
+        href="#workspace"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('workspace')?.focus();
+        }}
+      >
+        Skip to main content
+      </a>
       <header>
         <div className="brand">
           <span>✳</span> Pathways
         </div>
-        <nav>
+        <nav aria-label="Workspace">
           {tabs.map((t) => {
             const Icon = icons[t];
             return (
@@ -136,7 +149,7 @@ function Studio({ user, logout }) {
           </button>
         </div>
       </header>
-      <main>
+      <main id="workspace" aria-label={tab} tabIndex={-1}>
         {err && (
           <aside role="alert">
             {err} <button onClick={() => act()}>Refresh</button>

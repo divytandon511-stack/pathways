@@ -13,9 +13,10 @@ test('expired and absent evidence are not approval', () => {
   assert.ok(!validDecision('guardian', 'CASE-123456', 366));
   assert.ok(validDecision('guardian', 'CASE-123456', 90));
 });
-test('six synthetic cases are tied to an immutable scoring version', () => {
+test('review scenarios cover all three stages with unique keys', () => {
   assert.match(modelVersion, /^[a-f0-9]{16}$/);
-  assert.equal(new Set(reviewCases.map((c) => c.key)).size, 6);
+  assert.equal(new Set(reviewCases.map((c) => c.key)).size, 12);
+  assert.equal(new Set(reviewCases.map((c) => c.stage)).size, 3);
   for (const c of reviewCases) assert.equal(new Set(c.paths.map((x) => x.title)).size, 3);
 });
 test('NCS parser discards unrelated, missing and ambiguous portal metrics', () => {

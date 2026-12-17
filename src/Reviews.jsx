@@ -76,6 +76,7 @@ export function Evaluation({ api, admin }) {
   const [data, set] = useState(),
     [error, fail] = useState(''),
     [busy, lock] = useState(false);
+  const [revealed, reveal] = useState({});
   const load = () => api('evaluation').then(set);
   useEffect(() => {
     load().catch((e) => fail(e.message));
@@ -107,6 +108,15 @@ export function Evaluation({ api, admin }) {
             Model {data.modelVersion.slice(0, 8)} · {data.votes.length}{' '}
             {admin ? 'school' : 'personal'} reviews
           </p>
+          <p role="status">
+            {new Set(data.votes.map((v) => v.caseKey)).size} of {data.cases.length} scenarios
+            reviewed ·{' '}
+            {
+              new Set(data.votes.filter((v) => v.verdict !== 'reasonable').map((v) => v.caseKey))
+                .size
+            }{' '}
+            flagged for discussion
+          </p>
           {data.cases.map((item) => {
             const votes = data.votes.filter((v) => v.caseKey === item.key);
             return (
@@ -115,39 +125,53 @@ export function Evaluation({ api, admin }) {
                   {item.goal} · {votes.length || 'No'} reviews
                 </summary>
                 <p>
-                  Subject area · {item.subjects} · Interest · {item.interest}
+                  {item.stage} · Subject area · {item.subjects} · Interest · {item.interest}
                 </p>
-                <ol>
-                  {item.paths.map((p) => (
-                    <li key={p.title}>
-                      <strong>{p.title}</strong> · {p.reason}
-                    </li>
-                  ))}
-                </ol>
-                <p>
-                  Consider fit, unnecessary barriers and whether other routes deserve attention.
-                </p>
-                {['reasonable', 'review', 'unsuitable'].map((v) =>
-                  admin ? (
-                    <span key={v}>
-                      {v} · {votes.filter((x) => x.verdict === v).length}　
-                    </span>
-                  ) : (
-                    <button
-                      disabled={busy}
-                      key={v}
-                      aria-pressed={votes[0]?.verdict === v}
-                      onClick={() => rate(item.key, v)}
-                    >
-                      {
-                        {
-                          reasonable: 'Reasonable',
-                          review: 'Needs review',
-                          unsuitable: 'Unsuitable',
-                        }[v]
-                      }
+                {!admin && !votes.length && !revealed[item.key] ? (
+                  <>
+                    <p>
+                      Before seeing the suggestions, think of two suitable routes and a prerequisite
+                      to check. Consider cost, language and vocational alternatives.
+                    </p>
+                    <button onClick={() => reveal((prev) => ({ ...prev, [item.key]: true }))}>
+                      Show suggested routes
                     </button>
-                  ),
+                  </>
+                ) : (
+                  <>
+                    <ol>
+                      {item.paths.map((p) => (
+                        <li key={p.title}>
+                          <strong>{p.title}</strong> · {p.reason}
+                        </li>
+                      ))}
+                    </ol>
+                    <p>
+                      Consider fit, unnecessary barriers and whether other routes deserve attention.
+                    </p>
+                    {['reasonable', 'review', 'unsuitable'].map((v) =>
+                      admin ? (
+                        <span key={v}>
+                          {v} · {votes.filter((x) => x.verdict === v).length}　
+                        </span>
+                      ) : (
+                        <button
+                          disabled={busy}
+                          key={v}
+                          aria-pressed={votes[0]?.verdict === v}
+                          onClick={() => rate(item.key, v)}
+                        >
+                          {
+                            {
+                              reasonable: 'Reasonable',
+                              review: 'Needs review',
+                              unsuitable: 'Unsuitable',
+                            }[v]
+                          }
+                        </button>
+                      ),
+                    )}
+                  </>
                 )}
               </details>
             );

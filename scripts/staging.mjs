@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { chromium } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { chromium, firefox, webkit } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { TOTP } from 'otpauth';
 const db = new PrismaClient(),
@@ -30,6 +31,11 @@ async function call(path, user, body, method = body ? 'POST' : 'GET', status = 2
 }
 const register = (name, invitation) =>
   call('auth/register', null, { name, email: email(name), password, schoolName: name, invitation });
+for (const path of ['/healthz', '/service-check']) {
+  const result = await fetch(base + path);
+  assert.equal(result.headers.get('cache-control'), 'no-store');
+  assert.equal(await result.text(), 'OK');
+}
 const admin = await register('studio');
 const other = await register('garden');
 async function join(name, role = 'STUDENT') {
@@ -76,59 +82,104 @@ assert.equal(fresh.data.id, staff.data.id);
 await call('state', staff, null, 'GET', 401);
 assert.equal((await call('controls', fresh)).data.factor, false);
 console.log('School gate, access, MFA, recovery, session revocation passed');
-const browser = await chromium.launch(process.platform === 'darwin' ? { channel: 'chrome' } : {});
-try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  page.setDefaultTimeout(7000);
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  const click = (name) => page.getByRole('button', { name, exact: true }).first().click();
-  await page.goto(base);
-  await page.locator('[name=email]').fill(email('first'));
-  await page.locator('[name=password]').fill(password);
-  await click('Sign in');
-  await click('Assessment');
-  for (let i = 0; i < 6; i++) {
-    const choices = page.locator('.choices');
-    assert.equal(await choices.count(), i < 3 ? 6 : 4);
-    for (const row of await choices.all()) await row.locator('button').first().click();
-    await click('Continue');
-  }
-  await click('See my matches');
-  await page.getByText('My guidance report').waitFor();
-  const width = async () =>
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-  await width();
-  await click('Open top roadmap');
-  await page.getByText('How the match was calculated').waitFor();
-  await width();
-  await click('Account');
-  await click('Allow recommendation feedback');
-  await page.getByText('Withdraw feedback permission').waitFor();
-  await width();
-  await click('Explore');
-  await click('Open top roadmap');
-  await click('Useful');
-  await page.locator('button[aria-pressed="true"]').filter({ hasText: 'Useful' }).waitFor();
-  await click('Account');
-  await click('Withdraw feedback permission');
-  await page.getByText('Allow recommendation feedback').waitFor();
-  const result = (await call('export', a)).data;
-  assert.equal(result.preferences.feedback, null);
-  assert.equal(result.assessments.length, 1);
-  assert.ok(!JSON.stringify(result).includes(password));
-  await page.setViewportSize({ width: 1440, height: 960 });
-  await click('Compare');
-  await page.getByText('Compare routes').waitFor();
-  await width();
-  await click('Mentorship');
-  await page.getByText('Book a conversation').waitFor();
-  assert.deepEqual(errors, []);
-  console.log(
-    'Mobile and desktop Chromium, assessment, report, feedback, export and comparison passed',
+const engines =
+  process.env.LOCAL_WEBKIT_ONLY === '1' && !process.env.CI
+    ? [chromium, webkit]
+    : [chromium, firefox, webkit];
+for (const engine of engines) {
+  const browser = await engine.launch(
+    engine === chromium && process.platform === 'darwin' ? { channel: 'chrome' } : {},
   );
-} finally {
-  await browser.close();
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'reduce',
+    });
+    const page = await context.newPage();
+    async function scan(view) {
+      if (engine !== chromium) return;
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      assert.deepEqual(
+        violations
+          .filter((v) => ['serious', 'critical'].includes(v.impact))
+          .map((v) => [view, v.id, v.nodes.map((n) => n.target)]),
+        [],
+      );
+      for (const v of violations)
+        console.log(
+          view,
+          v.id,
+          v.impact,
+          v.nodes.slice(0, 3).map((n) => [n.target, n.failureSummary.slice(0, 190)]),
+        );
+    }
+    if (engine === webkit)
+      await page.route('**/assets/**', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await route.continue();
+      });
+    page.setDefaultTimeout(7000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const click = (name) => page.getByRole('button', { name, exact: true }).first().click();
+    await page.goto(base);
+    await page.locator('[name=email]').fill(email('first'));
+    await page.keyboard.press('Tab');
+    assert(await page.locator('[name=password]').evaluate((el) => el === document.activeElement));
+    await page.keyboard.type(password);
+    await scan('login');
+    await page.locator('[name=password]').press('Enter');
+    await click('Assessment');
+    for (let i = 0; i < 6; i++) {
+      const choices = page.locator('.choices');
+      assert.equal(await choices.count(), i < 3 ? 6 : 4);
+      for (const row of await choices.all()) await row.locator('button').first().click();
+      await click('Continue');
+    }
+    await click('See my matches');
+    await page.getByText('My guidance report').waitFor();
+    const width = async () =>
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await width();
+    await scan('report');
+    await click('Open top roadmap');
+    await page.getByText('How the match was calculated').waitFor();
+    await width();
+    await click('Account');
+    await page.getByText('Allow recommendation feedback').waitFor();
+    await scan('account');
+    await click('Allow recommendation feedback');
+    await page.getByText('Withdraw feedback permission').waitFor();
+    await width();
+    await click('Explore');
+    await click('Open top roadmap');
+    await click('Useful');
+    await page.locator('button[aria-pressed="true"]').filter({ hasText: 'Useful' }).waitFor();
+    await click('Account');
+    await click('Withdraw feedback permission');
+    await page.getByText('Allow recommendation feedback').waitFor();
+    const result = (await call('export', a)).data;
+    assert.equal(result.preferences.feedback, null);
+    assert.equal(result.assessments.length, engines.indexOf(engine) + 1);
+    assert.ok(!JSON.stringify(result).includes(password));
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await click('Compare');
+    await page.getByText('Compare routes').waitFor();
+    await width();
+    await scan('comparison');
+    await click('Mentorship');
+    await page.getByText('Book a conversation').waitFor();
+    await scan('mentorship');
+    assert.deepEqual(errors, []);
+    console.log(
+      engine.name(),
+      'Mobile and desktop, assessment, report, feedback, export and comparison passed',
+    );
+  } finally {
+    await browser.close();
+  }
 }
 
 // Use disposable records only for the permission and professional review lifecycle.
@@ -137,6 +188,12 @@ const decision = { decision: 'guardian', days: 90, reference: 'CASE-123456', con
 try {
   await db.studentReview.create({ data: { accountId: a.data.id } });
   await call('assessment', a, {}, 'POST', 403);
+  const pending = (await call('controls', admin)).data.readiness;
+  assert.equal(pending.pending, 1);
+  assert.equal(pending.existing, 1);
+  assert.equal(pending.removals, 1);
+  assert.equal((await call('controls', other)).data.readiness.pending, 0);
+  assert.equal((await call('controls', fresh)).data.readiness, undefined);
   await call(reviewPath, other, decision, 'PUT', 404);
   await call(reviewPath, a, decision, 'PUT', 403);
   await call(reviewPath, admin, { ...decision, confirmed: false }, 'PUT', 422);
@@ -148,6 +205,7 @@ try {
   });
   assert.equal((await call('state', a)).data.permission, 'overdue');
   await call('feedback', a, {}, 'PUT', 403);
+  assert.equal((await call('controls', admin)).data.readiness.overdue, 1);
   await call(reviewPath, admin, decision, 'PUT', 204);
   await call('withdraw', a, {}, 'POST', 204);
   assert.equal((await call('state', a)).data.permission, 'withdrawn');
@@ -157,6 +215,14 @@ try {
   assert.equal(person.assessments, 0);
   await call('evaluation', a, null, 'GET', 403);
   const { modelVersion, cases } = (await call('evaluation', fresh)).data;
+  assert.equal(cases.length, 12);
+  await call(
+    'evaluation/' + cases[0].key,
+    fresh,
+    { version: 'old', verdict: 'reasonable' },
+    'PUT',
+    422,
+  );
   const verdict = { version: modelVersion, verdict: 'review' };
   const path = 'evaluation/' + cases[0].key;
   await call(path, admin, verdict, 'PUT', 403);

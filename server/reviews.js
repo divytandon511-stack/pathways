@@ -2,15 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { audit } from './controls.js';
 import { catalog, recommend } from './catalog.js';
-import { traits } from './profile.js';
+import { traits, grades } from './profile.js';
 
-export function status(review, now = new Date()) {
-  if (!review) return 'existing';
-  if (review.decision === 'withdrawn') return 'withdrawn';
-  if (!['guardian', 'adult'].includes(review.decision) || !review.reviewDue) return 'pending';
-  return review.reviewDue <= now ? 'overdue' : review.decision;
-}
-export const permitted = (value) => ['guardian', 'adult', 'existing'].includes(value);
+import { status, permitted } from './permission.js';
+export { status, permitted };
 export const visible = () => ({
   OR: [
     { studentReview: null },
@@ -41,21 +36,34 @@ const fingerprint = createHash('sha256');
 for (const file of ['model.json', 'catalog.js', 'profile.js', 'routes.txt'])
   fingerprint.update(readFileSync(new URL(file, import.meta.url)));
 export const modelVersion = fingerprint.update(JSON.stringify(cases)).digest('hex').slice(0, 16);
-export const reviewCases = cases.map(([key, goal, subjects, strong]) => {
-  const answers = { goal, subjects, grade: 'passed', version: 2 };
-  for (let i = 0; i < 18; i++) answers['i' + i] = i % 6 === strong ? 5 : 3;
-  for (let i = 0; i < 12; i++) answers['q' + i] = i % 3;
-  const results = recommend(answers);
-  return {
-    key,
-    goal: goal || 'No stated goal',
-    subjects,
-    interest: traits[strong] || 'Even ratings',
-    paths: results
-      .slice(0, 3)
-      .map((r) => ({ title: catalog.find((c) => c.id === r.id).title, reason: r.reason })),
-  };
-});
+// Keep the original six case IDs and their historical evaluations intact.
+// New case IDs must change when their input changes.
+const extraCases = [
+  ['pre-trades-v1', 'Learn to repair electrical equipment', 'unknown', 0, 'before'],
+  ['pre-arts-v1', 'Design books and illustrations', 'unknown', 2, 'before'],
+  ['cross-v1', 'Build software to help my community', 'arts', 1, 'twelve'],
+  ['language-v1', 'मुझे बच्चों को पढ़ाना पसंद है', 'arts', 3, 'twelve'],
+  ['access-v1', 'Help people in a clinic through vocational training', 'vocational', 3, 'passed'],
+  ['unsure-v1', 'I enjoy organising but have no career in mind', 'other', 5, 'twelve'],
+];
+export const reviewCases = [...cases, ...extraCases].map(
+  ([key, goal, subjects, strong, grade = 'passed']) => {
+    const answers = { goal, subjects, grade, version: 2 };
+    for (let i = 0; i < 18; i++) answers['i' + i] = i % 6 === strong ? 5 : 3;
+    for (let i = 0; i < 12; i++) answers['q' + i] = i % 3;
+    const results = recommend(answers);
+    return {
+      key,
+      stage: grades.find(([id]) => id === grade)[1],
+      goal: goal || 'No stated goal',
+      subjects,
+      interest: traits[strong] || 'Even ratings',
+      paths: results
+        .slice(0, 3)
+        .map((r) => ({ title: catalog.find((c) => c.id === r.id).title, reason: r.reason })),
+    };
+  },
+);
 export function reviews(app, db, role) {
   app.use('/api', async (req, res, next) => {
     if (req.user.role !== 'STUDENT') return next();
@@ -68,11 +76,9 @@ export function reviews(app, db, role) {
       (req.method === 'PATCH' && req.path.startsWith('/slots/') && req.body?.booked === false)
     )
       return next();
-    res
-      .status(403)
-      .json({
-        error: 'Your school must review permission before you can save new guidance activity.',
-      });
+    res.status(403).json({
+      error: 'Your school must review permission before you can save new guidance activity.',
+    });
   });
   app.put('/api/reviews/:id', role('SCHOOL_ADMIN'), async (req, res) => {
     const { decision, reference, days, confirmed } = req.body || {};

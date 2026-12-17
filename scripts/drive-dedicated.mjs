@@ -34,6 +34,7 @@ export async function upload(env, request = fetch, verifyOnly = false) {
       headers:{Authorization:'Bearer '+token.access_token,...options.headers}
     });
     if (!result.ok) throw Error('Drive operation failed (HTTP '+result.status+')');
+    if (url.endsWith('?alt=media')) return Buffer.from(await result.arrayBuffer());
     return result.json();
   }
   async function metadata(id) {
@@ -66,6 +67,9 @@ export async function upload(env, request = fetch, verifyOnly = false) {
   const copy = await metadata(id);
   if (copy.name!==name || !copy.parents?.includes(folder) || copy.md5Checksum!==checksum || Number(copy.size)!==data.length)
     throw Error('Drive checksum or location mismatch');
+  // Download ciphertext only. The private recovery key stays outside Actions.
+  const downloaded = await drive(files+'/'+id+'?alt=media');
+  if (!data.equals(downloaded)) throw Error('Drive read-back mismatch');
   return name;
 }
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {

@@ -1,3 +1,4 @@
+import { signals } from './operations.js';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 
 export function mailReady() {
@@ -19,6 +20,7 @@ export async function sendMail(to, subject, text) {
     const response = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({payload,signature}),signal:AbortSignal.timeout(20000)});
     if (response.ok && (await response.json()).ok === true) return true;
   } catch {}
+  signals.record('mail');
   console.error('Pathways mail delivery was not confirmed.');
   return false;
 }

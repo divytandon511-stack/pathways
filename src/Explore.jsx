@@ -139,9 +139,10 @@ export function Assessment({ data, finish }) {
             />
           </label>
           <p>
-            This exploration is a starting point for a conversation. It has no clinical or
-            admissions use. Your school can see your progress and results. Counselors you book with
-            can see the same summary.
+            Goal matching uses English keywords. You can leave the goal blank and discuss it in any
+            language with your counselor. This exploration is a starting point for a conversation.
+            It has no clinical or admissions use. Your school can see your progress and results.
+            Counselors you book with can see the same summary.
           </p>
         </div>
       )}

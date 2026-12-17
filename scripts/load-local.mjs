@@ -7,6 +7,8 @@ assert.equal(uri.hostname, '127.0.0.1');
 assert(uri.pathname.startsWith('/pathways_release_'));
 const db = new PrismaClient(),
   n = process.env.PILOT_LOAD === '1' ? 500 : 200;
+const cycles = Number(process.env.SOAK_CYCLES || 1);
+assert(Number.isInteger(cycles) && cycles >= 1 && cycles <= 10);
 const concurrency = 200;
 const schools = await Promise.all(
   Array.from({ length: 5 }, (_, i) =>
@@ -45,8 +47,9 @@ try {
   for (let i = 0; i < 18; i++) assessment['i' + i] = 3;
   for (let i = 0; i < 12; i++) assessment['q' + i] = 0;
   for (const path of n === 500
-    ? ['assessment', 'state', 'state', 'state']
+    ? ['assessment', ...Array(cycles * 3).fill('state')]
     : ['assessment', 'state']) {
+    if (path === 'state' && cycles > 1) await new Promise((resolve) => setTimeout(resolve, 3000));
     const results = [];
     for (let offset = 0; offset < n; offset += concurrency) {
       results.push(

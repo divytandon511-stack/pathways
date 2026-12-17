@@ -217,6 +217,22 @@ export function Controls({ api, user, refresh }) {
               <section className="sheet">
                 <small>SCHOOL ADMINISTRATION</small>
                 <h2>Member access</h2>
+                {info.readiness && (
+                  <section aria-label="School review queue" className="review-grid">
+                    {Object.entries({
+                      existing: 'Existing access without a review',
+                      pending: 'Awaiting permission',
+                      overdue: 'Overdue reviews',
+                      withdrawn: 'Permission withdrawn',
+                      dueSoon: 'Reviews due within 7 days',
+                      removals: 'Open removal requests',
+                    }).map(([key, label]) => (
+                      <div key={key}>
+                        <strong>{info.readiness[key]}</strong> {label}
+                      </div>
+                    ))}
+                  </section>
+                )}
                 <p>
                   {!info.review
                     ? 'Existing school · affiliation has not been independently verified.'

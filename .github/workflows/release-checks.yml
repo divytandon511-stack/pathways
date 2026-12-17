@@ -31,7 +31,8 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npx prisma validate && npx prisma generate && npx prisma migrate deploy
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: node --test monitor/test/*.cjs
+      - run: npx playwright install --with-deps chromium firefox webkit
       - name: Exercise roles, browser, concurrency and isolated load
         run: |
           node server/index.js &
@@ -41,4 +42,4 @@ jobs:
           node scripts/check-accounts.js
           node scripts/staging.mjs
           node scripts/classroom.mjs
-          PILOT_LOAD=1 node scripts/load-local.mjs
+          PILOT_LOAD=1 SOAK_CYCLES=2 node scripts/load-local.mjs

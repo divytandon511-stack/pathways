@@ -28,18 +28,19 @@ function setup(t,options={}) {
       assert.ok(init.body.includes(folder));
       return Response.json({id});
     }
+    if(url.endsWith('?alt=media'))return new Response(options.damaged?Buffer.alloc(data.length):data);
     if(url.includes('/'+id+'?'))return Response.json({...details,id,name,parents:[folder],size:data.length,md5Checksum:options.bad?'bad':createHash('md5').update(data).digest('hex')});
     return Response.json({files:options.existing?[{id}]:[]});
   }
   return {run:(verifyOnly=false)=>upload(env,mock,verifyOnly),calls,name};
 }
 test('refreshes and verifies a private upload',async t=>{
-  const x=setup(t);assert.equal(await x.run(),x.name);assert.equal(x.calls.length,5);
+  const x=setup(t);assert.equal(await x.run(),x.name);assert.equal(x.calls.length,6);
 });
 test('retry reuses an existing matching copy',async t=>{
   const x=setup(t,{existing:true});await x.run();assert.ok(!x.calls.some(u=>u.includes('/upload/')));
 });
-for(const [option,count] of [['invalid',0],['shared',2],['revoked',1],['bad',5]])
+for(const [option,count] of [['invalid',0],['shared',2],['revoked',1],['bad',5],['damaged',6]])
   test('rejects '+option,async t=>{
     const x=setup(t,{[option]:true});await assert.rejects(x.run());assert.equal(x.calls.length,count);
   });

@@ -1,0 +1,40 @@
+name: Read back an encrypted Drive backup
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Successful main branch backup run ID
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Confirm backup origin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]] || exit 1
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > "$RUN.json"
+          jq -e '.head_branch=="main" and .path==".github/workflows/pathways-backup.yml" and .conclusion=="success"' "$RUN.json"
+          echo "ARCHIVE=pathways-$RUN-$(jq -r .run_attempt "$RUN.json")" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run }}
+          name: ${{ env.ARCHIVE }}
+          path: ${{ runner.temp }}/encrypted
+      - name: Download and compare private Drive ciphertext without modifying it
+        env:
+          PATHWAYS_DRIVE_OAUTH: ${{ secrets.PATHWAYS_DRIVE_OAUTH }}
+          ARCHIVE_DIR: ${{ runner.temp }}/encrypted
+        run: node --input-type=module -e "import {upload} from './scripts/drive-dedicated.mjs'; await upload(process.env, fetch, true); console.log('Drive bytes match')"

@@ -1,3 +1,4 @@
+import { checkDatabase, signals } from './operations.js';
 import { refreshMarket } from './market.js';
 import { monitor } from './overnight.js';
 import 'dotenv/config';
@@ -22,6 +23,14 @@ app.use((req, res, next) => {
   const id = crypto.randomUUID();
   res.set('X-Request-ID', id);
   res.on('finish', () => {
+    if (res.statusCode >= 500) signals.record('errors');
+    else if (
+      req.path.startsWith('/api/') &&
+      !req.path.startsWith('/api/auth/') &&
+      req.path !== '/api/market' &&
+      Date.now() - started > 5000
+    )
+      signals.record('slow');
     if (res.statusCode >= 500 || Date.now() - started > 3000)
       console.warn(
         JSON.stringify({
@@ -37,8 +46,14 @@ app.use((req, res, next) => {
 });
 if (process.env.RENDER === 'true') app.set('trust proxy', 1);
 app.get('/healthz', async (_req, res) => {
-  await db.$queryRaw`SELECT 1`;
+  res.set('Cache-Control', 'no-store');
+  await checkDatabase(db);
   res.sendStatus(200);
+});
+app.get('/service-check', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  await checkDatabase(db);
+  res.sendStatus(signals.degraded() ? 503 : 200);
 });
 app.use(express.json({ limit: '24kb' }));
 backupAlert(app, db);

@@ -1,3 +1,4 @@
+import { status } from './permission.js';
 import { Prisma } from '@prisma/client';
 import { createHash, createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { TOTP } from 'otpauth';
@@ -124,6 +125,7 @@ export function controls(app, db, role, verifyPassword) {
         },
         orderBy: { name: 'asc' },
       });
+      info.readiness = schoolReadiness(info.members);
       info.events = await db.auditEvent.findMany({
         where: { schoolId },
         orderBy: { createdAt: 'desc' },
@@ -214,4 +216,18 @@ export function controls(app, db, role, verifyPassword) {
     if (!saved.count) return res.status(403).json({ error: 'Allow feedback in Account first.' });
     res.sendStatus(204);
   });
+}
+
+// Only aggregate counts are used for the review summary. Existing access stays unchanged.
+export function schoolReadiness(members, now = new Date()) {
+  const counts = { existing: 0, pending: 0, overdue: 0, withdrawn: 0, dueSoon: 0, removals: 0 };
+  for (const m of members) {
+    if (m.policy?.removalAt) counts.removals++;
+    if (m.role !== 'STUDENT') continue;
+    const state = status(m.studentReview, now);
+    if (state === 'guardian' || state === 'adult') {
+      if (+m.studentReview.reviewDue - Number(now) <= 7 * 86400000) counts.dueSoon++;
+    } else counts[state]++;
+  }
+  return counts;
 }

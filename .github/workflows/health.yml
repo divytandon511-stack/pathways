@@ -13,3 +13,4 @@ jobs:
         run: |
           curl -fsS --max-time 90 --retry 2 --retry-all-errors --retry-delay 12 https://pathways-career-studio.onrender.com/healthz | grep -x OK
           curl -fsS --max-time 30 --retry 2 https://pathways-career-studio.onrender.com/ | grep 'id="root"'
+          curl -fsS --max-time 30 --retry 1 https://pathways-career-studio.onrender.com/service-check | grep -x OK

@@ -19,7 +19,7 @@ export function Plan({ data, career, api, act }) {
       {['Interest fit', 'Practice', 'Subjects', 'Goal language'].map((label, i) => (
         <div key={label}>
           <span>{label}</span>
-          <progress aria-label={label} value={points[i]} max={65} />
+          <progress aria-label={label} value={points[i]} max={[65, 15, 5, 15][i]} />
           <b>
             {points[i].toFixed(1)} / {[65, 15, 5, 15][i]}
           </b>
