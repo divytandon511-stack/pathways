@@ -45,3 +45,9 @@ For a notification-only test, choose retry_failed. The workflow skips verificati
 The controls migration adds four tables. Snapshots include access policies, affiliation decisions and activity events. RequestWindow contains expiring throttle counters. Its schema is restored with empty counters. Restore verification accepts both the original 15-table layout and the expanded 19-table layout. Preserve the dedicated Render authenticator encryption key separately from database archives. Test restores use a disposable local PostgreSQL cluster and never replay into Neon.
 
 The pilot review migration extends the archive to 22 tables by adding StudentReview, GuidanceReview and BackupReceipt. The snapshot checker still recognizes legacy 15- and 19-table restores. RequestWindow remains schema-only. Scheduled receipts use the original backup's creation time to identify the 02:17 IST slot. Manual backups, unsuccessful reports and recovery exercises never certify a scheduled run. See PILOT.md for independent monitoring limitations.
+
+## Read-back rehearsal
+
+Dedicated uploads also download the encrypted bytes and compare them to the original. To check an existing successful main backup, run the read-only workflow “Read back an encrypted Drive backup” with its numeric run ID during GitHub artifact retention. It compares the private Drive file to that run's archived ciphertext. It cannot decrypt the file and never uploads a missing copy.
+
+For a complete independent rehearsal, use a clean trusted second machine with Node, PostgreSQL 18 tools and the reviewed backup script. Obtain the private Drive copy and the separately protected recovery package. Disconnect production credentials. Follow the recovery command above with RECOVERY_FILE and PG_BIN set. Record elapsed time, archive date, manifest result and cleanup. Do not transfer recovery secrets to GitHub. A local restore using the original key does not prove off-device key recovery.

@@ -1,4 +1,4 @@
-import { checkDatabase, signals } from './operations.js';
+import { checkDatabase, signals, connectSignals, serviceDegraded } from './operations.js';
 import { refreshMarket } from './market.js';
 import { monitor } from './overnight.js';
 import 'dotenv/config';
@@ -13,6 +13,7 @@ import { catalog, occupations, profile, validProfile, recommend, exercises } fro
 import { interests } from './profile.js';
 import { dashboards } from './dashboard.js';
 const db = new PrismaClient();
+connectSignals(db);
 await db.$transaction(
   catalog.map((c) => db.career.upsert({ where: { id: c.id }, create: c, update: c })),
 );
@@ -23,7 +24,7 @@ app.use((req, res, next) => {
   const id = crypto.randomUUID();
   res.set('X-Request-ID', id);
   res.on('finish', () => {
-    if (res.statusCode >= 500) signals.record('errors');
+    if (res.statusCode >= 500 && req.path !== '/service-check') signals.record('errors');
     else if (
       req.path.startsWith('/api/') &&
       !req.path.startsWith('/api/auth/') &&
@@ -53,7 +54,7 @@ app.get('/healthz', async (_req, res) => {
 app.get('/service-check', async (_req, res) => {
   res.set('Cache-Control', 'no-store');
   await checkDatabase(db);
-  res.sendStatus(signals.degraded() ? 503 : 200);
+  res.sendStatus((await serviceDegraded(db)) ? 503 : 200);
 });
 app.use(express.json({ limit: '24kb' }));
 backupAlert(app, db);

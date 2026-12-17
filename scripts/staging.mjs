@@ -36,6 +36,11 @@ for (const path of ['/healthz', '/service-check']) {
   assert.equal(result.headers.get('cache-control'), 'no-store');
   assert.equal(await result.text(), 'OK');
 }
+const warning = { key: 'ops-degraded-v1', hits: 1, expires: new Date(Date.now() + 3600000) };
+await db.requestWindow.create({ data: warning });
+assert.equal((await fetch(base + '/service-check')).status, 503);
+assert.equal((await fetch(base + '/healthz')).status, 200);
+await db.requestWindow.delete({ where: { key: warning.key } });
 const admin = await register('studio');
 const other = await register('garden');
 async function join(name, role = 'STUDENT') {
@@ -172,6 +177,33 @@ for (const engine of engines) {
     await click('Mentorship');
     await page.getByText('Book a conversation').waitFor();
     await scan('mentorship');
+    await page.getByRole('link', { name: 'Skip to main content' }).focus();
+    await page.keyboard.press('Enter');
+    assert(await page.locator('#workspace').evaluate((el) => el === document.activeElement));
+    if (engine === chromium) {
+      for (const [name, user] of [
+        ['admin', admin],
+        ['counselor', fresh],
+      ]) {
+        await context.clearCookies();
+        const [cookieName, value] = user.cookie.split('=');
+        await context.addCookies([{ name: cookieName, value, url: base }]);
+        await page.goto(base);
+        await click('Account');
+        await page.getByText(/of 12 scenarios reviewed/).waitFor();
+        if (name === 'admin') {
+          await page.getByLabel('School review queue').waitFor();
+        } else {
+          await page
+            .getByText(/Build software to help my community/)
+            .first()
+            .click();
+          await click('Show suggested routes');
+          await page.getByRole('button', { name: 'Reasonable', exact: true }).first().waitFor();
+        }
+        await scan(name);
+      }
+    }
     assert.deepEqual(errors, []);
     console.log(
       engine.name(),
