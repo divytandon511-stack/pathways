@@ -24,9 +24,7 @@ function harness() {
         return {
           getResponseCode: () => status,
           getContentText: () =>
-            url.endsWith('service-check')
-              ? 'OK'
-              : '<title>Pathways</title><div id="root">',
+            url.endsWith('service-check') ? 'OK' : '<title>Pathways</title><div id="root">',
         };
       },
     },
@@ -48,10 +46,7 @@ function harness() {
       }),
     },
   });
-  vm.runInContext(
-    readFileSync('integrations/availability/Code.gs', 'utf8'),
-    context,
-  );
+  vm.runInContext(readFileSync('integrations/availability/Code.gs', 'utf8'), context);
   return { state, messages, context, responses, triggers };
 }
 test('transient failures retry, sustained homepage outage and recovery alert once each', () => {
@@ -90,4 +85,17 @@ test('missing heartbeat warns, installation is idempotent and simulated mail lea
   c.testAlerts();
   assert.deepEqual(s, before);
   assert.equal(m.length, 3);
+});
+test('service drill sends one labeled alert pair without fetching or changing production state', () => {
+  const { context: c, state: s, messages: m, responses: r } = harness();
+  s.incident = '123';
+  s.serviceIncident = '456';
+  r.push(500);
+  c.testServiceAlerts();
+  assert.deepEqual(s, { incident: '123', serviceIncident: '456' });
+  assert.deepEqual(r, [500]);
+  assert.equal(m.length, 2);
+  assert.match(m[0], /^\[TEST\] Pathways service needs attention/);
+  assert.match(m[1], /^\[TEST\] Pathways service recovered/);
+  assert.equal(m[0].split('#')[1], m[1].split('#')[1]);
 });

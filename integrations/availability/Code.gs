@@ -57,19 +57,20 @@ function testAlerts() {
   console.log('Test incident ' + start);
 }
 
-function checkService_(store, start) {
+function checkService_(store, start, simulation) {
   const prior = Number(store.getProperty('serviceIncident') || 0);
   if (!prior && start - Number(store.getProperty('serviceAt') || 0) < 3300000) return;
   function healthy() {
     try {
-      const r = UrlFetchApp.fetch(SITE + 'service-check', {muteHttpExceptions:true, followRedirects:false});
+      const r = simulation ? simulation() : UrlFetchApp.fetch(SITE + 'service-check', {muteHttpExceptions:true, followRedirects:false});
       return r.getResponseCode() === 200 && r.getContentText().trim() === 'OK';
     } catch (e) { return false; }
   }
   let ok = healthy();
-  if (!ok) { Utilities.sleep(15000); ok = healthy(); }
+  if (!ok) { if (!simulation) Utilities.sleep(15000); ok = healthy(); }
   if (ok === Boolean(prior)) {
-    MailApp.sendEmail(TO, 'Pathways service ' + (ok ? 'recovered' : 'needs attention') + ' #' + (prior || start),
+    MailApp.sendEmail(TO, (simulation ? '[TEST] ' : '') + 'Pathways service ' + (ok ? 'recovered' : 'needs attention') + ' #' + (prior || start),
+      simulation ? (ok ? 'Simulation only. Backend and database checks recovered.' : 'Simulation only. Two backend checks returned HTTP 503 for a simulated database failure. The live site and school records were untouched.') :
       ok ? 'The service check is healthy again.' : 'The homepage loaded but two service checks failed. Check database availability, recent server errors, slow requests and unconfirmed mail in Render logs.');
   }
   store.setProperties({serviceAt:String(start), serviceIncident:String(ok ? 0 : prior || start)});
@@ -86,4 +87,14 @@ function enableWatchdog() {
   const old = ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'verifyMonitor');
   if (!old.length) ScriptApp.newTrigger('verifyMonitor').timeBased().everyHours(6).create();
   verifyMonitor();
+}
+
+function testServiceAlerts() {
+  const data = {};
+  const store = {getProperty:k=>data[k], setProperties:p=>Object.assign(data,p)};
+  const start = Date.now();
+  for (const status of [503,503,200,200]) {
+    checkService_(store, start, () => ({getResponseCode:()=>status, getContentText:()=>'OK'}));
+  }
+  console.log('Simulated service incident ' + start);
 }

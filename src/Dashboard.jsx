@@ -43,7 +43,7 @@ export function Dashboard({ data, report, api, act, navigate, staff }) {
   const title = (id) => data.catalog.find((c) => c.id === id)?.title;
   return (
     <>
-      <section className="lead">
+      <section className="lead studio-banner">
         <div>
           <small>{staff ? 'Counselor' : 'School'} workspace</small>
           <h1>{staff ? 'Student progress' : 'Guidance overview'}</h1>
@@ -54,7 +54,7 @@ export function Dashboard({ data, report, api, act, navigate, staff }) {
           onClick={() =>
             staff
               ? navigate('Mentorship')
-              : document.getElementById('invite').scrollIntoView({ behavior: 'smooth' })
+              : document.querySelector('#invite input[type=email]')?.focus()
           }
         >
           {staff ? <CalendarDays /> : <MailPlus />}
@@ -70,6 +70,15 @@ export function Dashboard({ data, report, api, act, navigate, staff }) {
           </section>
         ))}
       </div>
+      {students.length > 0 && (
+        <section className="completion" aria-label="Assessment completion">
+          <strong>Assessment completion</strong>
+          <progress aria-label="Students assessed" max={students.length} value={assessed} />
+          <span>
+            {assessed} of {students.length} · {Math.round((assessed / students.length) * 100)}%
+          </span>
+        </section>
+      )}
       <div className="compare">
         <section className="sheet">
           <h2>Career preferences</h2>
@@ -80,7 +89,11 @@ export function Dashboard({ data, report, api, act, navigate, staff }) {
               max={students.length}
             />
           ) : (
-            <p>Saved careers will appear here.</p>
+            <div className="empty-chart">
+              <Bookmark aria-hidden="true" />
+              <strong>No saved careers yet</strong>
+              <span>Students can bookmark careers in Explore.</span>
+            </div>
           )}
         </section>
         <section className="sheet">
@@ -92,7 +105,11 @@ export function Dashboard({ data, report, api, act, navigate, staff }) {
           {participants ? (
             <Bars items={gaps} max={participants} />
           ) : (
-            <p>Available after the first expanded assessment.</p>
+            <div className="empty-chart">
+              <BookOpen aria-hidden="true" />
+              <strong>Waiting for assessments</strong>
+              <span>Skill summaries appear after students finish the assessment.</span>
+            </div>
           )}
         </section>
       </div>
@@ -144,11 +161,16 @@ export function Dashboard({ data, report, api, act, navigate, staff }) {
         {members.map((p) => (
           <div key={p.id} className="person">
             <div className="row">
-              <div>
-                <strong>{p.name}</strong>
-                <p>
-                  {roles[p.role]} {p.email && '· ' + p.email}
-                </p>
+              <div className="person-name">
+                <span className="avatar" aria-hidden="true">
+                  {p.name.charAt(0).toUpperCase()}
+                </span>
+                <div>
+                  <strong>{p.name}</strong>
+                  <p>
+                    {roles[p.role]} {p.email && '· ' + p.email}
+                  </p>
+                </div>
               </div>
               {p.role === 'STUDENT' && (
                 <>

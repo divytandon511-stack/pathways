@@ -78,7 +78,9 @@ export function Assessment({ data, finish }) {
   }
   return (
     <section className="sheet quiz">
-      <small>Step {page + 1} of 7</small>
+      <small>
+        Step {page + 1} of 7 · {page < 3 ? 'Interests' : page < 6 ? 'Aptitude' : 'Background'}
+      </small>
       <progress aria-label="Assessment progress" value={page + 1} max="7" />
       <h1>
         {page < 3
@@ -315,7 +317,7 @@ export function Explore({ data, navigate, api, act }) {
     return <Roadmap career={current} data={data} api={api} act={act} back={() => view(null)} />;
   return (
     <>
-      <section className="hero">
+      <section className="hero studio-banner">
         <small>
           <Compass /> Student studio
         </small>
@@ -418,9 +420,23 @@ export function Explore({ data, navigate, api, act }) {
           <ChartNoAxesColumn /> Compare
         </button>
       </div>
-      <p>
-        {list.length} careers · {rankings.length ? 'Sorted by match' : 'Browse all fields'}
-      </p>
+      <div className="result-meta">
+        <p role="status">
+          {list.length} careers · {rankings.length ? 'Sorted by match' : 'Browse all fields'}
+        </p>
+        {(query || sector || saved) && (
+          <button
+            onClick={() => {
+              search('');
+              choose('');
+              filter(false);
+              more(9);
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
       <div className="cards">
         {list.slice(0, limit).map((c) => {
           const savedCareer = data.saves.includes(c.id),

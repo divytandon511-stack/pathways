@@ -1,6 +1,45 @@
 import React, { useState } from 'react';
 
+import {
+  ArrowRight,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Mail,
+  LockKeyhole,
+  School,
+  Compass,
+} from 'lucide-react';
+export function Brand() {
+  return (
+    <div className="brand">
+      <img width="39" height="39" src="/pathways.svg" alt="" />
+      Pathways
+    </div>
+  );
+}
+function Gateway({ children }) {
+  return (
+    <div className="gate">
+      <div className="scene">
+        <Brand />
+        <div className="scene-copy">
+          <h1>
+            Find your
+            <br />
+            <em>next direction.</em>
+          </h1>
+          <p>Explore 60 careers, plan your studies and meet a counselor at your school.</p>
+        </div>
+      </div>
+      <main>
+        <section className="sheet access">{children}</section>
+      </main>
+    </div>
+  );
+}
 export function Access({ api, onLogin, token }) {
+  const [show, reveal] = useState(false);
   const [factor, challenge] = useState(false);
   const [verifying, verify] = useState(false);
   const [mode, setMode] = useState(token ? 'join' : 'login');
@@ -32,117 +71,135 @@ export function Access({ api, onLogin, token }) {
     }
   }
   return (
-    <div className="gate">
-      <div className="scene">
-        <div className="brand">
-          <span>✳</span> Pathways
-        </div>
-        <div>
-          <h1>
-            Find your
-            <br />
-            <em>next direction.</em>
-          </h1>
-          <p>Explore 60 careers, build your roadmap and meet a counselor at your school.</p>
-        </div>
-      </div>
-      <main>
-        <section className="sheet access">
-          <small>PATHWAYS CAREER STUDIO</small>
-          <h1>
-            {mode === 'join'
-              ? 'Join your school'
-              : mode === 'create'
-                ? 'Create a school workspace'
-                : 'Welcome back'}
-          </h1>
-          <p>
-            {mode === 'join'
-              ? 'Use the email address on your invitation.'
-              : mode === 'create'
-                ? 'You will administer a new school workspace and invite its members.'
-                : 'Sign in to your school workspace.'}
-          </p>
-          <form key={mode} onSubmit={submit}>
-            {mode !== 'login' && (
-              <label>
-                Your name
-                <input name="name" autoComplete="name" maxLength="100" required />
-              </label>
-            )}
-            {mode === 'create' && (
-              <label>
-                School name
-                <input name="schoolName" autoComplete="organization" maxLength="150" required />
-              </label>
-            )}
-            <label>
-              Email
-              <input name="email" type="email" autoComplete="email" required />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                name="password"
-                minLength={mode === 'login' ? 1 : 12}
-                maxLength="256"
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                required
-              />
-            </label>
-            {factor && (
-              <label>
-                Authenticator or recovery code
-                <input name="otp" autoComplete="one-time-code" maxLength="64" required />
-                <small>
-                  Use a fresh code. A recovery code disables the authenticator so you can set it up
-                  again.
-                </small>
-              </label>
-            )}
-            {verifying && (
-              <label>
-                Email verification code
-                <input name="code" autoComplete="one-time-code" required maxLength={40} />
-                <small>Paste the code sent to your email. It expires in 15 minutes.</small>
-              </label>
-            )}
-            {mode !== 'login' && <small>Use at least 12 characters.</small>}
-            {error && <p role="alert">{error}</p>}
-            <button className="primary" disabled={busy}>
-              {mode === 'login'
-                ? 'Sign in'
-                : mode === 'join'
-                  ? 'Accept invitation'
-                  : verifying
-                    ? 'Verify and create school'
-                    : 'Create school'}
+    <Gateway>
+      <small>
+        <Compass aria-hidden="true" /> Career studio
+      </small>
+      <h1>
+        {mode === 'join'
+          ? 'Join your school'
+          : mode === 'create'
+            ? 'Create a school workspace'
+            : 'Welcome back'}
+      </h1>
+      <p>
+        {mode === 'join'
+          ? 'Use the email address on your invitation.'
+          : mode === 'create'
+            ? 'You will administer a new school workspace and invite its members.'
+            : 'Sign in to continue to your school workspace.'}
+      </p>
+      <form key={mode} onSubmit={submit}>
+        {mode !== 'login' && (
+          <label>
+            Your name
+            <input name="name" autoComplete="name" maxLength="100" required />
+          </label>
+        )}
+        {mode === 'create' && (
+          <label>
+            School name
+            <input name="schoolName" autoComplete="organization" maxLength="150" required />
+          </label>
+        )}
+        <label>
+          Email address
+          <span className="input-box">
+            <Mail aria-hidden="true" />
+            <input
+              name="email"
+              type="email"
+              placeholder="you@example.com"
+              autoComplete="email"
+              readOnly={verifying}
+              required
+            />
+          </span>
+        </label>
+        <div className="password-field">
+          <label htmlFor="access-pass">Password</label>
+          <div className="input-box">
+            <LockKeyhole aria-hidden="true" />
+            <input
+              id="access-pass"
+              placeholder="Enter your password"
+              type={show ? 'text' : 'password'}
+              name="password"
+              minLength={mode === 'login' ? 1 : 12}
+              maxLength="256"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              required
+            />
+            <button
+              type="button"
+              className="reveal"
+              aria-label={show ? 'Hide password' : 'Show password'}
+              onClick={() => reveal(!show)}
+            >
+              {show ? <EyeOff /> : <Eye />}
             </button>
-          </form>
-          {mode === 'login' && (
-            <p>
-              <a href="#forgot">Forgot password?</a>
-            </p>
-          )}
-          <button
-            disabled={busy}
-            onClick={() => {
-              verify(false);
-              challenge(false);
-              setMode(mode === 'login' ? (token ? 'join' : 'create') : 'login');
-              setError('');
-            }}
-          >
-            {mode === 'login'
-              ? token
+          </div>
+          {mode === 'login' && <a href="#forgot">Forgot password?</a>}
+        </div>
+        {factor && (
+          <label>
+            Authenticator or recovery code
+            <input name="otp" autoComplete="one-time-code" maxLength="64" required />
+            <small>
+              Use a fresh code. A recovery code disables the authenticator so you can set it up
+              again.
+            </small>
+          </label>
+        )}
+        {verifying && (
+          <label>
+            Email verification code
+            <input name="code" autoComplete="one-time-code" required maxLength={40} />
+            <small>Paste the code sent to your email. It expires in 15 minutes.</small>
+          </label>
+        )}
+        {mode !== 'login' && <small>Use at least 12 characters.</small>}
+        {error && <p role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>
+          {busy
+            ? 'Please wait…'
+            : mode === 'login'
+              ? 'Sign in'
+              : mode === 'join'
                 ? 'Accept invitation'
-                : 'Create a school workspace'
-              : 'Back to sign in'}
-          </button>
-        </section>
-      </main>
-    </div>
+                : verifying
+                  ? 'Verify and create school'
+                  : 'Create school'}
+          <ArrowRight aria-hidden="true" />
+        </button>
+      </form>
+      {mode === 'login' && (
+        <div className="divider">{token ? 'Have an invitation?' : 'New to Pathways?'}</div>
+      )}
+      <button
+        className="switch-mode"
+        disabled={busy}
+        onClick={() => {
+          reveal(false);
+          verify(false);
+          challenge(false);
+          setMode(mode === 'login' ? (token ? 'join' : 'create') : 'login');
+          setError('');
+        }}
+      >
+        {mode === 'login' ? <School aria-hidden="true" /> : <ArrowLeft aria-hidden="true" />}
+        {mode === 'login'
+          ? token
+            ? 'Accept invitation'
+            : 'Create a school workspace'
+          : 'Back to sign in'}
+      </button>
+      {mode === 'login' && !token && (
+        <p className="join-tip">
+          Student or counselor? Use the invitation link from your school to join.
+        </p>
+      )}
+    </Gateway>
   );
 }
 export function Invitations({ api, onSent }) {
@@ -240,56 +297,51 @@ export function Recovery({ api, token }) {
     }
   }
   return (
-    <main>
-      <section className="sheet access">
-        <small>PATHWAYS CAREER STUDIO</small>
-        <h1>{token ? 'Choose a new password' : 'Forgot your password?'}</h1>
-        {message ? (
-          <p role="status">{message}</p>
-        ) : (
-          <form onSubmit={submit}>
-            {token ? (
-              <>
-                <label>
-                  New password
-                  <input
-                    required
-                    minLength={12}
-                    maxLength={256}
-                    type="password"
-                    name="password"
-                    autoComplete="new-password"
-                  />
-                </label>
-                <small>Use at least 12 characters.</small>
-                <label>
-                  Confirm password
-                  <input required type="password" name="confirm" autoComplete="new-password" />
-                </label>
-              </>
-            ) : (
+    <Gateway>
+      <small>
+        <LockKeyhole aria-hidden="true" /> Account recovery
+      </small>
+      <h1>{token ? 'Choose a new password' : 'Forgot your password?'}</h1>
+      {!token && !message && <p>Enter your account email to receive a password reset link.</p>}
+      {message ? (
+        <p role="status">{message}</p>
+      ) : (
+        <form onSubmit={submit}>
+          {token ? (
+            <>
               <label>
-                Account email
+                New password
                 <input
                   required
-                  type="email"
-                  name="email"
-                  readOnly={verifying}
-                  autoComplete="email"
+                  minLength={12}
+                  maxLength={256}
+                  type="password"
+                  name="password"
+                  autoComplete="new-password"
                 />
               </label>
-            )}
-            {error && <p role="alert">{error}</p>}
-            <button className="primary" disabled={busy}>
-              {token ? 'Change password' : 'Email reset link'}
-            </button>
-          </form>
-        )}
-        {token && error && <a href="#forgot">Request another link</a>}
-        <p>
-          <a href="/">Back to sign in</a>
-        </p>
-      </section>
-    </main>
+              <small>Use at least 12 characters.</small>
+              <label>
+                Confirm password
+                <input required type="password" name="confirm" autoComplete="new-password" />
+              </label>
+            </>
+          ) : (
+            <label>
+              Account email
+              <input required type="email" name="email" autoComplete="email" />
+            </label>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <button className="primary" disabled={busy}>
+            {token ? 'Change password' : 'Email reset link'}
+          </button>
+        </form>
+      )}
+      {token && error && <a href="#forgot">Request another link</a>}
+      <p>
+        <a href="/">Back to sign in</a>
+      </p>
+    </Gateway>
   );
 }

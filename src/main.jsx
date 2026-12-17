@@ -17,7 +17,8 @@ import '@fontsource-variable/dm-sans';
 import '@fontsource/dm-serif-text/latin-400.css';
 import '@fontsource/dm-serif-text/latin-400-italic.css';
 import './style.css';
-import { Access, Recovery } from './Accounts.jsx';
+import './studio.css';
+import { Access, Recovery, Brand } from './Accounts.jsx';
 
 const roles = { STUDENT: 'Student', COUNSELOR: 'Counselor', SCHOOL_ADMIN: 'School admin' };
 let currentAccount;
@@ -48,7 +49,15 @@ function Studio({ user, logout }) {
     [err, error] = useState(''),
     [busy, lock] = useState(false),
     [analytics, setAnalytics] = useState(null),
+    [slotView, showSlots] = useState('All'),
     [note, setNote] = useState({});
+  const now = Date.now();
+  const scheduleViews = {
+    All: data?.slots || [],
+    Booked: (data?.slots || []).filter((s) => s.booked && Date.parse(s.starts) > now),
+    Available: (data?.slots || []).filter((s) => !s.booked && Date.parse(s.starts) > now),
+    Past: (data?.slots || []).filter((s) => Date.parse(s.starts) <= now),
+  };
   async function load() {
     const [fresh, report] = await Promise.all([
       api('state'),
@@ -78,6 +87,7 @@ function Studio({ user, logout }) {
     }
   }
   function navigate(t) {
+    if (t === 'Mentorship') showSlots('All');
     setTab(t);
     requestAnimationFrame(() =>
       document.getElementById('workspace')?.focus({ preventScroll: true }),
@@ -109,9 +119,7 @@ function Studio({ user, logout }) {
         Skip to main content
       </a>
       <header>
-        <div className="brand">
-          <span>✳</span> Pathways
-        </div>
+        <Brand />
         <nav aria-label="Workspace">
           {tabs.map((t) => {
             const Icon = icons[t];
@@ -128,6 +136,9 @@ function Studio({ user, logout }) {
           })}
         </nav>
         <div className="identity">
+          <span className="avatar" aria-hidden="true">
+            {user.name.trim().charAt(0).toUpperCase()}
+          </span>
           <div>
             <strong>{user.name}</strong>
             <p>{roles[user.role]}</p>
@@ -196,7 +207,7 @@ function Studio({ user, logout }) {
               />
             )}
             {tab === 'Mentorship' && (
-              <section className="sheet">
+              <section className="sheet meetings">
                 <small>MENTORSHIP</small>
                 <h2>{staff ? 'Counselor agenda' : 'Book a conversation'}</h2>
                 <p>30-minute sessions · India Standard Time · school counseling</p>
@@ -227,10 +238,44 @@ function Studio({ user, logout }) {
                     <button>Publish slot</button>
                   </form>
                 )}
-                {data.slots.map((s) => (
-                  <div className="row" key={s.id}>
+                {data.slots.length > 0 && (
+                  <div className="session-filters" role="group" aria-label="Filter sessions">
+                    {Object.entries(scheduleViews).map(([key, items]) => (
+                      <button
+                        key={key}
+                        aria-pressed={key === slotView}
+                        onClick={() => showSlots(key)}
+                      >
+                        {key} <span>{items.length}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {!!data.slots.length && !scheduleViews[slotView].length && (
+                  <p role="status">
+                    No sessions in this view.{' '}
+                    <button onClick={() => showSlots('All')}>Show all sessions</button>
+                  </p>
+                )}
+                {scheduleViews[slotView].map((s) => (
+                  <div className="row meeting" key={s.id}>
+                    <time dateTime={s.starts} className="calendar-tile" aria-hidden="true">
+                      {new Date(s.starts).toLocaleString('en-IN', {
+                        month: 'short',
+                        timeZone: 'Asia/Kolkata',
+                      })}
+                      <b>
+                        {new Date(s.starts).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          timeZone: 'Asia/Kolkata',
+                        })}
+                      </b>
+                    </time>
                     <div>
                       <strong>{staff ? s.student || 'Open slot' : s.advisor}</strong>
+                      <span className="slot-state">
+                        {Date.parse(s.starts) <= now ? 'Past' : s.booked ? 'Booked' : 'Available'}
+                      </span>
                       <p>
                         {new Intl.DateTimeFormat('en-IN', {
                           dateStyle: 'medium',
@@ -277,7 +322,13 @@ function Studio({ user, logout }) {
                           </form>
                         </details>
                       )}
-                      {s.booked && s.logs.map((n) => <p key={n.id}>Session note · {n.text}</p>)}
+                      {s.booked &&
+                        s.logs.map((n) => (
+                          <p className="shared-note" key={n.id}>
+                            <strong>Shared note</strong>
+                            {n.text}
+                          </p>
+                        ))}
                     </div>
                     {staff
                       ? s.booked && (
@@ -308,6 +359,7 @@ function Studio({ user, logout }) {
                         )
                       : new Date(s.starts) > new Date() && (
                           <button
+                            className={s.booked ? 'cancel-slot' : 'primary'}
                             onClick={() =>
                               act(() => api('slots/' + s.id, 'PATCH', { booked: !s.booked }))
                             }
@@ -386,7 +438,14 @@ function App() {
         {failure} <button onClick={restore}>Retry</button>
       </main>
     );
-  if (user === undefined) return <main>Opening Pathways…</main>;
+  if (user === undefined)
+    return (
+      <main className="boot" role="status">
+        <Brand />
+        <progress aria-label="Opening Pathways" />
+        Opening Pathways…
+      </main>
+    );
   if (user && token)
     return (
       <main className="sheet">

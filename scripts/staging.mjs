@@ -129,13 +129,39 @@ for (const engine of engines) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const click = (name) => page.getByRole('button', { name, exact: true }).first().click();
+    const preview = async (view) => {
+      if (!process.env.CI && process.env.PATHWAYS_PREVIEW === '1' && engine === chromium) {
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({ path: '.local/studio-' + view + '.png' });
+      }
+    };
     await page.goto(base);
+    await page.getByRole('link', { name: 'Forgot password?' }).waitFor();
+    await preview('mobile');
+    await page.getByRole('link', { name: 'Forgot password?' }).click();
+    await page.getByLabel('Account email').fill(email('first'));
+    await scan('recovery');
+    await page.getByRole('link', { name: 'Back to sign in' }).click();
+    await click('Create a school workspace');
+    await page.getByLabel('School name').waitFor();
+    await click('Back to sign in');
+    await click('Show password');
+    assert.equal(await page.locator('[name=password]').getAttribute('type'), 'text');
+    await click('Hide password');
+    await page.setViewportSize({ width: 1366, height: 820 });
+    await preview('gate');
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('[name=email]').fill(email('first'));
     await page.keyboard.press('Tab');
     assert(await page.locator('[name=password]').evaluate((el) => el === document.activeElement));
     await page.keyboard.type(password);
     await scan('login');
     await page.locator('[name=password]').press('Enter');
+    await page.getByText('Career explorer', { exact: true }).waitFor();
+    await preview('explore');
+    await page.getByLabel('Search careers').fill('not an occupation');
+    await click('Clear filters');
+    assert.equal(await page.getByLabel('Search careers').inputValue(), '');
     await click('Assessment');
     for (let i = 0; i < 6; i++) {
       const choices = page.locator('.choices');
@@ -176,6 +202,9 @@ for (const engine of engines) {
     await scan('comparison');
     await click('Mentorship');
     await page.getByText('Book a conversation').waitFor();
+    await page.getByRole('button', { name: /^Available / }).click();
+    await page.getByRole('button', { name: /^All / }).click();
+    await preview('mentorship');
     await scan('mentorship');
     await page.getByRole('link', { name: 'Skip to main content' }).focus();
     await page.keyboard.press('Enter');
@@ -189,6 +218,9 @@ for (const engine of engines) {
         const [cookieName, value] = user.cookie.split('=');
         await context.addCookies([{ name: cookieName, value, url: base }]);
         await page.goto(base);
+        await page.getByText('Career preferences', { exact: true }).waitFor();
+        await preview(name);
+        await scan(name + ' overview');
         await click('Account');
         await page.getByText(/of 12 scenarios reviewed/).waitFor();
         if (name === 'admin') {
